@@ -15,6 +15,7 @@ add_library(addons STATIC
     PakFile.cpp
     Pictures.cpp
     Settings.cpp
+    Showroom.cpp
     Source.cpp
     Text.cpp)
 target_link_libraries(addons PUBLIC project_options minhook bcrypt user32 ws2_32)

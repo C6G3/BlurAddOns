@@ -8,6 +8,7 @@
 #include "Log.hpp"
 #include "Menus.hpp"
 #include "Settings.hpp"
+#include "Showroom.hpp"
 #include "game/Addresses.hpp"
 #include "resource.h"
 #include "version.h"
@@ -88,7 +89,8 @@ void start()
     g_menus = new addon::Menus(builtInText(ID_ADDON_CARS), g_settings.anyEvent); // never deleted: the game calls into it until the very end
 
     // The last one is what brings the cars, so it only comes when everything they need is there.
-    if (MH_Initialize() == MH_OK && addon::startLan(g_settings) && addon::hookSounds() && addon::hook(blur::address::kRunConsole, &onRunConsole, g_runConsole)
+    if (MH_Initialize() == MH_OK && addon::startLan(g_settings) && addon::hookSounds() && addon::hookShowroom()
+        && addon::hook(blur::address::kRunConsole, &onRunConsole, g_runConsole)
         && addon::hook(blur::address::kLoadDataFiles, &onLoadDataFiles, g_loadDataFiles))
         return;
     addon::failure("The plugin can't step into the game's functions. There won't be any add-ons.");

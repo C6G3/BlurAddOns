@@ -22,7 +22,7 @@ programs load its code and call the functions that the plugin uses; nothing in t
 
 | | |
 | --- | --- |
-| `src` | the plugin: `AddOns` brings cars into the game, `lua/addon_cars.lua` puts them into the menus, `Lan` and `Exchange` let the players of a LAN race see each other's, and `CarFiles` and `DataPack` check what comes from another PC |
+| `src` | the plugin: `AddOns` brings cars into the game, `lua/addon_cars.lua` puts them into the menus, `Lan` and `Exchange` let the players of a LAN race see each other's, `CarFiles` and `DataPack` check what comes from another PC, and `Showroom` lets a new car rev with its own engine there |
 | `src/Plugin.cpp` | also has `BlurAddOnsRead`, with which other plugins read a file of the add-on that brings a car, folder or `.pak`: BlurTriggers, for example |
 | `scripts` | what goes into the game's `scripts` folder besides the plugin |
 | `tools` | the programs the author makes the files of a car with |

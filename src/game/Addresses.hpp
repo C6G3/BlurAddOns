@@ -72,6 +72,10 @@ inline constexpr std::uintptr_t kCars = 0x0122213C;
 inline constexpr std::uintptr_t kCarCount = 0x01222144;
 inline constexpr std::uintptr_t kFindCar = 0x004809E0;
 
+/// Begins to load a car for the showroom of the menus, in the place of the one that stands there (Showroom in ECX; Car or null, whether
+/// it is locked, its paint).
+inline constexpr std::uintptr_t kShowCar = 0x0049D840;
+
 /// Puts the makers of the cars in the order of their names (makers in ECX). The game does it once, after it has
 /// loaded its data.
 inline constexpr std::uintptr_t kMakers = 0x01222100;
@@ -144,8 +148,27 @@ struct Car {
     std::uint8_t content; ///< which download it belongs to, 0: the game itself
     char unknown2;
     int carClass;
+    char unknown3[0x54];
+    float showroomEngine; ///< AudioGarageID: which of the 42 engines one hears there
 };
 static_assert(offsetof(Car, number) == 0x14 && offsetof(Car, content) == 0x1DE && offsetof(Car, carClass) == 0x1E0);
+static_assert(offsetof(Car, showroomEngine) == 0x238);
+
+/// A car that stands somewhere, or drives.
+struct Vehicle {
+    char unknown0[0x6F4];
+    float showroomEngine; ///< as in Car
+};
+static_assert(offsetof(Vehicle, showroomEngine) == 0x6F4);
+
+/// The cars that are there. In the menus it is one.
+struct Showroom {
+    char unknown0[0x68];
+    Vehicle* first;
+    char unknown1[0x134];
+    int carCount;
+};
+static_assert(offsetof(Showroom, first) == 0x68 && offsetof(Showroom, carCount) == 0x1A0);
 
 /// The car with this number, or null.
 inline const Car* findCar(int number)
