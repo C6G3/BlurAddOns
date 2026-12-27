@@ -39,7 +39,7 @@ namespace {
 
 using rig::check;
 
-constexpr std::string_view kOfOthers[] = {"trigger sounds", "BlurCef", "lua"}; ///< the folders that are for other plugins
+constexpr std::string_view kOfOthers[] = {"animations", "trigger sounds", "BlurCef", "lua"}; ///< the folders that are for other plugins
 
 bool isOfOthers(std::string_view folder) { return std::ranges::any_of(kOfOthers, [&](std::string_view other) { return addon::compareNoCase(folder, other) == 0; }); }
 bool isInFolderOfOthers(std::string_view file) { return file.find('\\') != std::string_view::npos && isOfOthers(file.substr(0, file.find('\\'))); }
@@ -49,11 +49,12 @@ void checkForOthers(const addon::AddOn& addOn)
 {
     addon::Source source(addOn.place);
     for (const std::string& file : source.files()) {
-        const bool isForOthers = addon::isKind(file, "", ".ini") || addon::isKind(file, "", ".lua") || isInFolderOfOthers(file);
+        const bool isForOthers = addon::isKind(file, "", ".ini") || addon::isKind(file, "", ".lua") || addon::isKind(file, "audio", ".wav") || isInFolderOfOthers(file);
+        const bool isThere = !addOn.received || addon::isExtra(file); // of the car of another player only clips and sounds
         for (const int car : addOn.cars)
             if (isForOthers)
-                check(addOn.received ? !addon::fileOf(car, file) : addon::fileOf(car, file) == source.read(file),
-                      std::format("other plugins {} read {} of car {}", addOn.received ? "can't" : "can", file, static_cast<unsigned>(car)));
+                check(isThere ? addon::fileOf(car, file) == source.read(file) : !addon::fileOf(car, file),
+                      std::format("other plugins {} read {} of car {}", isThere ? "can" : "can't", file, static_cast<unsigned>(car)));
     }
     if (addOn.cars.empty())
         return;

@@ -8,9 +8,12 @@
 
 namespace addon {
 
-/// Whether it takes a file of this name: the car's data, its 3D models and its sounds. That is one of a few folders, one
-/// of a few endings and a plain name. No pictures, no texts, no settings, and nothing that Windows could start.
+/// Whether it takes a file of this name: the car's data, its 3D models, its sounds and the clips that move its parts. That is one of a few
+/// folders, one of a few endings and a plain name. No pictures, no texts, no settings, and nothing that Windows could start.
 bool isCarFile(const std::string& file);
+
+/// ... but the car is also there without it: a clip, or the sound of a door.
+bool isExtra(const std::string& file);
 
 /// Throws std::runtime_error when the content isn't what the name says, or when it is more than a part of a car.
 void checkCarFile(const std::string& file, std::span<const char> content);

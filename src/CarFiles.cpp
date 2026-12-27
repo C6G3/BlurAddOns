@@ -49,6 +49,24 @@ void checkModel(std::span<const char> content)
         throw std::runtime_error("it is cut off");
 }
 
+/// A movement of parts, which only another plugin reads. There is no such file that is long.
+void checkClip(std::span<const char> content)
+{
+    constexpr std::size_t kLongest = 1'000'000;
+    const auto version = content.size() > 100 ? ByteReader(content).get<std::uint32_t>() : 0;
+    if ((version != 14 && version != 15) || content.size() > kLongest)
+        throw std::runtime_error("it isn't an animation");
+}
+
+/// The sound of a door or a motor, which only another plugin plays.
+void checkWave(std::span<const char> content)
+{
+    constexpr std::size_t kLongest = 2'000'000;
+    checkStart(content, "RIFF");
+    if (!std::ranges::equal(content.subspan(8, 4), std::string_view("WAVE")) || content.size() > kLongest)
+        throw std::runtime_error("it isn't a short sound");
+}
+
 void checkSounds(std::span<const char> content) { checkStart(content, "BANK"); }
 void checkSoundGraph(std::span<const char> content) { checkStart(content, "JBOA"); }
 
@@ -80,11 +98,14 @@ constexpr Kind kKinds[] = {{"", ".bin", &checkDataPack},
                            {"models\\vehicles\\wheels", ".model", &checkModel},
                            {"audio", ".baf", &checkSounds},
                            {"audio", ".wbl", &checkBankList},
-                           {"audio\\dat", ".dat", &checkSoundGraph}};
+                           {"audio\\dat", ".dat", &checkSoundGraph},
+                           {"audio", ".wav", &checkWave},
+                           {"animations", ".cycle", &checkClip}};
 
 const Kind* kindOf(const std::string& file)
 {
-    if (file.size() > kLongestName || !isPlainName(std::filesystem::path(file).filename().string()))
+    const std::string name = std::filesystem::path(file).filename().string();
+    if (file.size() > kLongestName || !isPlainName(name) || compareNoCase(name, "showroom.wav") == 0) // nobody else has it in his showroom
         return nullptr;
     const auto kind = std::ranges::find_if(kKinds, [&](const Kind& one) { return isKind(file, one.folder, one.ending); });
     return kind != std::end(kKinds) ? &*kind : nullptr;
@@ -93,6 +114,8 @@ const Kind* kindOf(const std::string& file)
 } // namespace
 
 bool isCarFile(const std::string& file) { return kindOf(file) != nullptr; }
+
+bool isExtra(const std::string& file) { return isKind(file, "animations", ".cycle") || isKind(file, "audio", ".wav"); }
 
 void checkCarFile(const std::string& file, std::span<const char> content)
 {

@@ -2,6 +2,7 @@
 
 #include "Bytes.hpp"
 #include "CarFiles.hpp"
+#include "Log.hpp"
 
 #include <windows.h>
 
@@ -10,7 +11,6 @@
 #include <algorithm>
 #include <format>
 #include <fstream>
-#include <iterator>
 #include <stdexcept>
 #include <utility>
 
@@ -46,16 +46,27 @@ std::string shortText(const Hash& hash) { return std::format("{:02x}{:02x}{:02x}
 
 std::vector<char> makePackage(Source& source)
 {
-    std::vector<std::string> files;
-    std::ranges::copy_if(source.files(), std::back_inserter(files), isCarFile);
+    std::vector<std::pair<std::string, std::vector<char>>> files;
+    for (const std::string& file : source.files()) {
+        if (!isCarFile(file))
+            continue;
+        std::vector<char> content = source.read(file);
+        try {
+            checkCarFile(file, content);
+        } catch (const std::runtime_error& error) {
+            if (!isExtra(file))
+                throw;
+            warning("The other players do without this: {}.", error.what());
+            continue;
+        }
+        files.emplace_back(file, std::move(content));
+    }
     if (files.size() > kMostFiles)
         throw std::runtime_error("it has too many files");
     ByteWriter package;
     package.put(kMagic);
     package.put(static_cast<std::uint32_t>(files.size()));
-    for (const std::string& file : files) {
-        const std::vector<char> content = source.read(file);
-        checkCarFile(file, content);
+    for (const auto& [file, content] : files) {
         package.putText(file);
         package.put(static_cast<std::uint32_t>(content.size()));
         package.putBytes(content);

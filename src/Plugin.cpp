@@ -4,6 +4,7 @@
 #include "AddOns.hpp"
 #include "GameCheck.hpp"
 #include "Hook.hpp"
+#include "Lamps.hpp"
 #include "Lan.hpp"
 #include "Loading.hpp"
 #include "LobbyCar.hpp"
@@ -93,7 +94,7 @@ void start()
 
     // The last one is what brings the cars, so it only comes when everything they need is there.
     if (MH_Initialize() == MH_OK && addon::startLan(g_settings) && addon::hookSounds() && addon::hookShowroom() && addon::hookLoading() && addon::hookLobbyCar()
-        && addon::hook(blur::address::kRunConsole, &onRunConsole, g_runConsole)
+        && addon::hookLamps() && addon::hook(blur::address::kRunConsole, &onRunConsole, g_runConsole)
         && addon::hook(blur::address::kLoadDataFiles, &onLoadDataFiles, g_loadDataFiles))
         return;
     addon::failure("The plugin can't step into the game's functions. There won't be any add-ons.");

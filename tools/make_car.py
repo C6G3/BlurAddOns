@@ -30,7 +30,9 @@ stand next to it, and go into the add-on as they are. A plugin whose file isn't 
     BlurAdvancedCamera.ini    where its views are in this car: Interior=0 0.05 0.1 moves the driver's eyes to the right, up
                               and forward; Far=1.6 0.15 and Close=0.68 0 are a distance and a height each
     BlurTriggers.ini          what can be opened and clicked in it, where that differs from other cars
-    trigger sounds            a folder with sounds for that (.wav), under the names that BlurTriggers.ini has for them
+    animations                a folder with clips (.cycle) that move its parts, a roof for example. BlurTriggers plays them
+    audio                     a folder with sounds (.wav) for doors, motors and scripts; also showroom.wav, how it revs in the
+                              showroom, when it isn't to be made from the recordings in sound.json
     BlurCef.ini               which of its screens and dials show a web page
     BlurCef                   a folder with these pages and all that belongs to them
     lua                       a folder with scripts: the functions that BlurTriggers.ini and BlurCef.ini name. The plugin
@@ -337,7 +339,8 @@ def build_car(given):
     if pictures:
         (out / "ui" / "data").mkdir(parents=True)
         (out / "ui" / "data" / f"{key}.bpr").write_bytes(menu_files.picture_pack(pictures))
-    of_others = [path for folder in ("trigger sounds", "BlurCef", "lua") for path in given.car.glob(f"{folder}/**/*") if path.is_file()]
+    of_others = [path for pattern in ("animations/**/*", "audio/*.wav", "trigger sounds/**/*", "BlurCef/**/*", "lua/**/*")
+                 for path in given.car.glob(pattern) if path.is_file()]
     for source in [*given.car.glob("*.ini"), *given.car.glob("*.lua"), *of_others]:
         copies[source.relative_to(given.car).as_posix()] = source
     for place, source in copies.items():

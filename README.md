@@ -47,7 +47,7 @@ They all work side by side, and none of them has to be there. An add-on car can 
 | | |
 | --- | --- |
 | [BlurAdvancedCamera](https://github.com/C6G3/BlurAdvancedCamera) | more views on your car, also from the driver's seat. The car says where your eyes belong; where you move the camera yourself comes first |
-| [BlurTriggers](https://github.com/C6G3/BlurTriggers) | opens doors and lids with the mouse. The car can have things to click and sounds that only it has |
+| [BlurTriggers](https://github.com/C6G3/BlurTriggers) | opens doors and lids with the mouse. The car can have things to click, movements and sounds that only it has: a roof that folds itself away, for example (0.4 or newer) |
 | [BlurCef](https://github.com/C6G3/BlurCEF) | web pages in the game. The car can have live dials and displays on its dashboard |
 | [BlurScriptHook](https://github.com/C6G3/BlurScriptHook) | a console and Lua scripts. The car can have scripts of its own, which run while you drive it (0.12 or newer). In any case it has to be **0.8 or newer** |
 
@@ -64,14 +64,17 @@ and what is wrong with the others.
 - **A car sounds like another one in the showroom:** it doesn't bring a sound for it, so it borrows one of the game's
   engines there. In races it has its own.
 - **"Lost connection to session" before a race over the network starts, or a loading screen that never ends after it:** both are
-  mistakes of the game that 0.13 puts right. Every player should have that version, or a newer one.
+  mistakes of the game that 0.13 puts right. Every player should have the newest version.
+- **Lamps that stay lit after a hit, also once the car is repaired:** another mistake of the game. 0.14 puts it right, in the game's own
+  cars, too.
 
 ## What is tested
 
 In the running game, in December 2026: a new car chosen in the showroom, with its model, name, maker's logo, picture and the sound of
 its engine, and driven in races with its own handling and engine sound. Races over the local network between two copies of the game
 on one PC, of which only one had the car, from the lobby to the results. Also a car as a `.pak` file, with the places of its doors
-for BlurTriggers and a wing that shakes after a crash.
+for BlurTriggers and a wing that shakes after a crash. A roof that opens with a click, which the other player of a race sees and hears
+as well. The lamps after a hit, in an add-on car and in one of the game's.
 
 Not tried in the running game yet: such a race with more than two players, the choice of cars in split screen, and 100 add-ons with
 pictures at once. If you try one of these, please [say how it went](https://github.com/C6G3/BlurAddOns/issues).

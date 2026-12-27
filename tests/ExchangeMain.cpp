@@ -72,7 +72,10 @@ std::string content(const fs::path& file)
 }
 
 /// What it takes to see and hear the car. (Its data goes along, too, but only the game has data to test that with.)
-constexpr const char* kNeeded[] = {"models/vehicles/test.model", "models/vehicles/wheels/test.model", "audio/test.baf", "audio/test.wbl", "audio/dat/test_engine.dat"};
+constexpr const char* kNeeded[] = {"models/vehicles/test.model", "models/vehicles/wheels/test.model", "audio/test.baf", "audio/test.wbl", "audio/dat/test_engine.dat",
+                                   "audio/roof motor.wav", "animations/roof.cycle"};
+
+constexpr std::string_view kWave("RIFF\x24\0\0\0WAVEfmt ", 16), kClip("\x0F\0\0\0\0\0\0\0", 8);
 
 /// One PC with the plugin. Every one has an address of its own, as in a real network.
 struct Pc {
@@ -153,9 +156,12 @@ void tryHarm(const fs::path& place)
     check(refusesFile(std::string("models\\vehicles\\evil\0.model", 27), model), "  a name with a zero in it is refused");
 
     const std::string program = file("MZ", 2000), archive = file("PK\3\4", 2000), script = file("print('evil')", 200);
-    for (const char* name : {"evil.bin", "models\\vehicles\\evil.model", "models\\vehicles\\wheels\\evil.model", "audio\\evil.baf", "audio\\evil.wbl", "audio\\dat\\evil.dat"})
+    for (const char* name : {"evil.bin", "models\\vehicles\\evil.model", "models\\vehicles\\wheels\\evil.model", "audio\\evil.baf", "audio\\evil.wbl", "audio\\dat\\evil.dat", "audio\\evil.wav",
+                             "animations\\evil.cycle"})
         check(refusesFile(name, program) && refusesFile(name, archive) && refusesFile(name, script) && refusesFile(name, "") && refusesFile(name, name == std::string_view("audio\\evil.baf") ? model : file("BANK", 2000)),
               std::format("  a program, an archive, a script or another kind of file that is called \"{}\" is refused", name));
+    check(!refusesFile("audio\\door.wav", file(kWave, 90000)) && !refusesFile("animations\\roof.cycle", file(kClip, 1400)), "  the sound of a door and the clip of a roof are taken");
+    check(refusesFile("audio\\song.wav", file(kWave, 9000000)) && refusesFile("animations\\film.cycle", file(kClip, 5000000)) && refusesFile("audio\\showroom.wav", file(kWave, 90000)), "  long ones aren't, and nobody needs that for the showroom");
     check(refusesFile("models\\vehicles\\evil.model", model.substr(0, 60)), "  a model that is cut off is refused");
     check(refusesFile("evil.bin", file(std::string_view("KSLF\2\0\0\0", 8), 5000)), "  data that isn't made like the game's is refused");
     check(!fs::exists(place / "harm/evil.model") && !fs::exists(place / "evil.model") && !fs::exists("C:\\evil.model"), "  and nothing has landed elsewhere");
@@ -204,7 +210,14 @@ void run(const fs::path& place)
     write(addOn / "audio/test.baf", file("BANK", 1200 * 1024));
     write(addOn / "audio/test.wbl", "test_engine.dat,test.baf,Car_Common.baf,;\r\ntest_controller.dat,nil,;\r\n");
     write(addOn / "audio/dat/test_engine.dat", file("JBOA", 9000));
+    write(addOn / "audio/roof motor.wav", file(kWave, 90000));
+    write(addOn / "animations/roof.cycle", file(kClip, 1400));
     // All of this stays at home:
+    write(addOn / "audio/showroom.wav", file(kWave, 700000));
+    write(addOn / "audio/a whole song.wav", file(kWave, 9000000));
+    write(addOn / "animations/no clip.cycle", file("MZ", 5000));
+    write(addOn / "lua/roof.lua", "function roof() end");
+    write(addOn / "BlurTriggers.ini", "[Trigger Roof]");
     write(addOn / "loc/test.loc", file("OLTX", 400));
     write(addOn / "BlurAddOns.ini", "StandIn=Audi_TT_Stock");
     write(addOn / "ui/data/test.bpr", file("2RZB", 500000));

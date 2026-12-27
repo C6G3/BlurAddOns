@@ -147,6 +147,9 @@ inline constexpr std::uintptr_t kModeOffset = 0xC90; ///< in kGame: Mode, a race
 inline constexpr std::uintptr_t kTellMenus = 0x0074AD00;
 inline constexpr std::uintptr_t kMenuPost = 0x01160B58;
 
+/// Once per picture for every damaged lamp (DamagedLamp in ECX, a number, seconds): it flickers for a while after a hit. See Lamps.hpp.
+inline constexpr std::uintptr_t kFlicker = 0x00720C70;
+
 /// Counts a race with others towards a challenge of the car ("win with it"): the player's progress in ECX, the number of
 /// the car, which challenge, how much. For a car that isn't one of the game's own it reads from an address near 0.
 inline constexpr std::uintptr_t kCountForCar = 0x00BBB960;

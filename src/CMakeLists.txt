@@ -7,6 +7,7 @@ add_library(addons STATIC
     Exchange.cpp
     GameCheck.cpp
     Guard.cpp
+    Lamps.cpp
     Lan.cpp
     Loading.cpp
     LobbyCar.cpp

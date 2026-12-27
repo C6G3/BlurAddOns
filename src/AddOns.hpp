@@ -15,7 +15,8 @@
 //   addons\chiron\BlurAddOns.ini                  for this one: see AddOn. (Until 0.10 it was called addon.ini)
 //   addons\chiron\BlurAdvancedCamera.ini          where the views of that plugin are in this car
 //   addons\chiron\BlurTriggers.ini                what can be opened and clicked in it
-//   addons\chiron\trigger sounds\door open.wav    ... and sounds for that
+//   addons\chiron\animations\roof.cycle           ... clips that move its parts
+//   addons\chiron\audio\door open.wav             ... and sounds for that. (Until 0.13 they had a folder "trigger sounds")
 //   addons\chiron\BlurCef.ini                     which of its screens and dials show a web page
 //   addons\chiron\BlurCef\dash.html               ... and the pages, with all that belongs to them
 //   addons\chiron\lua\dash.lua                    scripts: BlurScriptHook runs all of them while the player drives the car
@@ -46,8 +47,8 @@ struct AddOn {
 /// Everything that is in the game now. Only for the thread that runs the menus.
 const std::vector<AddOn>& addOns();
 
-/// A file of the add-on that brings this car: "BlurTriggers.ini", or "trigger sounds\\door open.wav". Upper and lower case
-/// are the same. Nothing when it isn't there. From any thread.
+/// A file of the add-on that brings this car: "BlurTriggers.ini", or "audio\\door open.wav". Upper and lower case are the same. Nothing when it
+/// isn't there. Of the car of another player there are only the files that he has sent. From any thread.
 std::optional<std::vector<char>> fileOf(int car, std::string_view file);
 
 /// The names of the files in a folder of that add-on, "lua" for example, without those in folders inside it. What is switched off with a

@@ -1,6 +1,7 @@
 #include "AddOns.hpp"
 
 #include "Camera.hpp"
+#include "CarFiles.hpp"
 #include "Guard.hpp"
 #include "Hook.hpp"
 #include "Log.hpp"
@@ -410,7 +411,7 @@ std::vector<std::string> foldersOf(const std::vector<std::string>& files)
 }
 
 /// Folders in an add-on that are for other plugins: BlurTriggers, BlurCef and BlurScriptHook. The game has no use for them.
-constexpr std::string_view kOfOthers[] = {"trigger sounds", "BlurCef", "lua"};
+constexpr std::string_view kOfOthers[] = {"animations", "trigger sounds", "BlurCef", "lua"};
 
 /// Brings an add-on into the game. `packs` are the data packs of a car from another player, which has none among its files.
 /// Throws when nothing of it can be used; smaller problems only go to the log.
@@ -428,7 +429,7 @@ void load(const std::filesystem::path& place, std::vector<DataPack> packs, bool 
 
     // All of it or nothing: with the same car there twice, one would get the 3D model of the other.
     for (const std::string& file : source.files()) {
-        if (received && gameHas(file))
+        if (received && !isExtra(file) && gameHas(file))
             throw std::runtime_error(file + " would take the place of a file that is there already");
         if (isKind(file, "", ".bin"))
             packs.push_back({file, source.read(file)});
@@ -481,23 +482,24 @@ void load(const std::filesystem::path& place, std::vector<DataPack> packs, bool 
 
 const std::vector<AddOn>& addOns() { return g_addOns; }
 
-/// The add-on that brings this car. None for one that came from another player.
-static std::optional<std::filesystem::path> placeOf(int car)
+/// The add-on that brings this car. One that came from another player has nothing to say here: of those there are only the parts that make the
+/// car what it is.
+static std::optional<std::filesystem::path> placeOf(int car, bool isPartOfCar)
 {
     const std::lock_guard lock(g_addOnsMutex);
     const auto found = std::ranges::find_if(g_addOns, [&](const AddOn& addOn) { return std::ranges::find(addOn.cars, car) != addOn.cars.end(); });
-    return found != g_addOns.end() && !found->received ? std::optional(found->place) : std::nullopt;
+    return found != g_addOns.end() && (!found->received || isPartOfCar) ? std::optional(found->place) : std::nullopt;
 }
 
 std::optional<std::vector<char>> fileOf(int car, std::string_view file)
 {
-    const std::optional<std::filesystem::path> place = placeOf(car);
+    const std::optional<std::filesystem::path> place = placeOf(car, isCarFile(std::string(file)));
     return place ? Source(*place).readIfThere(file) : std::nullopt; // anew each time: whoever makes the car may be changing it
 }
 
 std::optional<std::vector<std::string>> filesIn(int car, std::string_view folder)
 {
-    const std::optional<std::filesystem::path> place = placeOf(car);
+    const std::optional<std::filesystem::path> place = placeOf(car, compareNoCase(folder, "animations") == 0);
     if (!place)
         return std::nullopt;
     const Source source(*place);
