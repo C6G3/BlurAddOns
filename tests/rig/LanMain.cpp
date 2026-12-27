@@ -63,6 +63,7 @@ public:
 
     blur::Player& player(int number) { return m_players[static_cast<std::size_t>(number - 1)]; }
     void setLan(bool lan) { m_race[0x412] = lan ? 1 : 0; }
+    void setOnline(bool online) { m_race[0x411] = online ? 1 : 0; }
 
 private:
     std::array<std::uint8_t, 0x500> m_race{};
@@ -160,6 +161,9 @@ void checkPatience(FakeSession& session)
     check(isPatience(4, 6), "in the lobby whoever is silent for a few seconds is gone");
     session.player(3).state = kLoads;
     check(isPatience(30, 30), "  but not while somebody still loads the race");
+    session.setOnline(true);
+    check(isPatience(4, 6), "  online the plugin leaves that as it is");
+    session.setOnline(false);
     session.player(3).state = blur::Player::kInRace;
     check(isPatience(4, 6), "  and when everybody is there, it is as before");
     session.player(3).state = blur::Player::kInLobby;

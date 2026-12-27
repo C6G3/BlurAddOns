@@ -181,12 +181,13 @@ void learnPatience()
 
 /// Who says nothing for 4 seconds is given up by the host, and after 6 by everybody else: "Lost connection to session". But a PC says
 /// nothing either while it reads the last files of a race, and with a slow disk, or a big add-on, that takes longer. So as long as somebody
-/// loads, they all have more time.
+/// loads, they all have more time. Online it stays as it is: there the plugin leaves the game alone.
 void givePatience()
 {
     constexpr float kWhileLoading = 30; // seconds
     bool isLoading = false;
-    forEachPlayer([&](const blur::Player& player) { isLoading = isLoading || player.isLoading(); });
+    if (blur::isLan())
+        forEachPlayer([&](const blur::Player& player) { isLoading = isLoading || player.isLoading(); });
     for (const Patience& one : g_patience)
         one.set(isLoading ? std::max(one.usual, kWhileLoading) : one.usual);
 }
