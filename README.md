@@ -3,7 +3,7 @@
 New cars for Blur (2010, PC), next to the game's own. No file of the game is changed.
 
 Each car has its own 3D model, name, maker's logo, picture, handling, colours, rims and engine sound. You find it in the
-garage and wherever you choose a car before a race, in its class and unlocked from the start. It works in races over your
+showroom and wherever you choose a car before a race, in its class and unlocked from the start. It works in races over your
 local network, too.
 
 ## Install
@@ -61,19 +61,20 @@ and what is wrong with the others.
 - **There is no such file, or it is an old one:** the plugin wasn't loaded. Take `dinput8.dll` from the zip once more, it
   belongs next to `Blur.exe`. Security software sometimes removes it.
 - **"This is not the Blur.exe the plugin was made for":** the game isn't version 1.2. The plugin stays switched off then.
-- **A car is silent in the garage or sounds like another one:** in the garage all cars play one of the game's engines. The
-  car's own sound plays in races.
+- **A car sounds like another one in the showroom:** it doesn't bring a sound for it, so it borrows one of the game's
+  engines there. In races it has its own.
+- **"Lost connection to session" before a race over the network starts, or a loading screen that never ends after it:** both are
+  mistakes of the game that 0.13 puts right. Every player should have that version, or a newer one.
 
 ## What is tested
 
-In the running game, in December 2026: a new car chosen in the garage, with its model, name, maker's logo and picture, and
-driven in races with its own handling and engine sound; the same car chosen in the lobby of a race over the local network and
-driven from the start to the results, with one player. Also a car as a `.pak` file, with the places of its doors for BlurTriggers
-and a wing that shakes after a crash.
+In the running game, in December 2026: a new car chosen in the showroom, with its model, name, maker's logo, picture and the sound of
+its engine, and driven in races with its own handling and engine sound. Races over the local network between two copies of the game
+on one PC, of which only one had the car, from the lobby to the results. Also a car as a `.pak` file, with the places of its doors
+for BlurTriggers and a wing that shakes after a crash.
 
-Not tried in the running game yet, but with the game's own code outside it: such a race with several players, the choice of
-cars in split screen, and 100 add-ons with pictures at once. If you try one of these, please
-[say how it went](https://github.com/C6G3/BlurAddOns/issues).
+Not tried in the running game yet: such a race with more than two players, the choice of cars in split screen, and 100 add-ons with
+pictures at once. If you try one of these, please [say how it went](https://github.com/C6G3/BlurAddOns/issues).
 
 ## Thanks
 

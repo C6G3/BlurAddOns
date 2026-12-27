@@ -76,6 +76,9 @@ inline constexpr std::uintptr_t kFindCar = 0x004809E0;
 /// it is locked, its paint).
 inline constexpr std::uintptr_t kShowCar = 0x0049D840;
 
+/// The sounds of the menus hear that one of them is to be played (MenuSounds in ECX, MenuSound).
+inline constexpr std::uintptr_t kMenuSound = 0x00C91A30;
+
 /// Puts the makers of the cars in the order of their names (makers in ECX). The game does it once, after it has
 /// loaded its data.
 inline constexpr std::uintptr_t kMakers = 0x01222100;
@@ -119,6 +122,31 @@ inline constexpr std::uintptr_t kFillGrid = 0x00BF9D60;
 inline constexpr std::uintptr_t kRaceData = 0x0042B6E0;
 inline constexpr std::uintptr_t kRaceDataOffset = 0xC80;
 
+/// So many seconds (float) a PC may say nothing until the others go on without it: for the host, and for everybody else. They are in
+/// memory that can only be read. (No functions, so tools/make_game_bytes.py has to leave them out: no zeros in front.)
+inline constexpr std::uintptr_t kPatienceOfHost = 0xEC5C1C;
+inline constexpr std::uintptr_t kPatienceOfOthers = 0xEC5C20;
+
+/// Chooses a car for a player who comes into a lobby, or back into it: the one he had last, when it is in the game's list, or else any
+/// (rules of the race in ECX, which controller, CarChoice, one more thing). Whether the race allows a car (kNetworkRace in ECX, car).
+inline constexpr std::uintptr_t kPickCar = 0x00BF8F50;
+inline constexpr std::uintptr_t kIsCarAllowed = 0x00B33FE0;
+
+/// The profile of the player here (kProfiles in ECX), or null; the paint he chose for a car, for races with others or alone (profile in
+/// ECX, car, with others); and to remember that he had this car last (profile in ECX, car).
+inline constexpr std::uintptr_t kProfiles = 0x012134D8;
+inline constexpr std::uintptr_t kProfileOf = 0x00B9FEA0;
+inline constexpr std::uintptr_t kPaintOf = 0x00B9FE50;
+inline constexpr std::uintptr_t kRememberCar = 0x00BA0180;
+
+/// Once per picture for the world that is on the screen, or is being loaded (world in ECX): when its scenery is there, the game goes on.
+inline constexpr std::uintptr_t kUpdateWorld = 0x00422340;
+inline constexpr std::uintptr_t kModeOffset = 0xC90; ///< in kGame: Mode, a race or the menus
+
+/// Tells the scripts of the menus something (kMenuPost in ECX, MenuMessage, -1).
+inline constexpr std::uintptr_t kTellMenus = 0x0074AD00;
+inline constexpr std::uintptr_t kMenuPost = 0x01160B58;
+
 /// Counts a race with others towards a challenge of the car ("win with it"): the player's progress in ECX, the number of
 /// the car, which challenge, how much. For a car that isn't one of the game's own it reads from an address near 0.
 inline constexpr std::uintptr_t kCountForCar = 0x00BBB960;
@@ -153,6 +181,66 @@ struct Car {
 };
 static_assert(offsetof(Car, number) == 0x14 && offsetof(Car, content) == 0x1DE && offsetof(Car, carClass) == 0x1E0);
 static_assert(offsetof(Car, showroomEngine) == 0x238);
+
+/// What the menus tell their sounds.
+struct MenuSound {
+    static constexpr std::uint32_t kPlay = 0xA219300D;
+    enum Which : int { kNewCar = 67, kLeavesShowroom = 70, kNewLockedCar = 158 }; ///< in the scripts: UIEnums.SoundEffect
+
+    std::uint32_t kind;
+    char unknown0[0x2C];
+    int which; ///< when it is kPlay
+};
+static_assert(offsetof(MenuSound, which) == 0x30);
+
+struct MenuSounds {
+    char unknown0[0xC0];
+    bool isInShowroom; ///< otherwise a new car makes no sound
+};
+static_assert(offsetof(MenuSounds, isInShowroom) == 0xC0);
+
+struct LastCars {
+    int car = 0;
+    int ofClass[5] = {};
+};
+
+struct Profile {
+    char unknown0[0x194];
+    LastCars last;
+};
+static_assert(offsetof(Profile, last) == 0x194);
+
+/// What is on the screen: a street with its cars.
+struct Scene {
+    static constexpr int kRuns = 2;
+
+    char unknown0[0xA14];
+    int stage; ///< of its loading
+    char unknown1[4];
+    bool hasCars;
+};
+static_assert(offsetof(Scene, stage) == 0xA14 && offsetof(Scene, hasCars) == 0xA1C);
+
+struct Mode {
+    static constexpr int kRace = 3;
+
+    char unknown0[0x30];
+    const Scene* scene;
+    char unknown1[0x21];
+    bool tellsMenus; ///< the loading screen waits for the scenery
+    char unknown2[2];
+    int kind;
+};
+static_assert(offsetof(Mode, scene) == 0x30 && offsetof(Mode, tellsMenus) == 0x55 && offsetof(Mode, kind) == 0x58);
+
+struct MenuMessage {
+    static constexpr std::uint32_t kSceneReady = 0xA2193081; ///< in the scripts: UIEnums.GameMessage.UISceneReady
+
+    std::uint32_t kind;
+    std::uint32_t size;
+    char more[0x28];
+};
+static_assert(sizeof(MenuMessage) == 0x30);
 
 /// A car that stands somewhere, or drives.
 struct Vehicle {

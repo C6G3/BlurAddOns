@@ -113,7 +113,9 @@ void setCar(blur::CarChoice& choice, int car, std::uint8_t content)
 
 // Players ----------------------------------------------------------------------------------------
 
-/// A number for who somebody is. His number in the session alone would do, if there was only one session in the network.
+/// A number for who somebody is. His number in the session alone would do, if there was only one session in the network. (It stops after
+/// the first letter: names have two bytes for each, and the second one is 0. The PCs of a session have to agree about it, whichever version
+/// they have, so it stays that way.)
 std::uint64_t numberOf(const blur::UserInfo& user)
 {
     std::uint64_t number = 0xCBF29CE484222325; // FNV-1a
@@ -147,7 +149,46 @@ const blur::Player* playerWith(std::uint8_t number)
 std::string driverOf(const DrivenCar& car)
 {
     const blur::Player* player = playerWith(car.player);
-    return player != nullptr && !player->isHere() && numberOf(player->user) == car.user ? player->name() : "";
+    return player != nullptr && !player->isHere() && numberOf(player->user) == car.user ? utf8(player->name()) : "";
+}
+
+// Patience ---------------------------------------------------------------------------------------
+
+/// One of the game's times until it gives up somebody who says nothing.
+struct Patience {
+    std::uintptr_t place;
+    float usual = 0; ///< seconds: what stood there at first
+
+    void set(float seconds) const
+    {
+        DWORD before = 0;
+        void* const target = reinterpret_cast<void*>(place);
+        if (usual == 0 || memoryAt<float>(place) == seconds || VirtualProtect(target, sizeof(seconds), PAGE_READWRITE, &before) == FALSE)
+            return;
+        std::memcpy(target, &seconds, sizeof(seconds));
+        VirtualProtect(target, sizeof(seconds), before, &before);
+    }
+};
+
+Patience g_patience[] = {{blur::address::kPatienceOfHost}, {blur::address::kPatienceOfOthers}};
+
+void learnPatience()
+{
+    for (Patience& one : g_patience)
+        if (const float seconds = memoryAt<float>(one.place); seconds >= 1 && seconds <= 100)
+            one.usual = seconds;
+}
+
+/// Who says nothing for 4 seconds is given up by the host, and after 6 by everybody else: "Lost connection to session". But a PC says
+/// nothing either while it reads the last files of a race, and with a slow disk, or a big add-on, that takes longer. So as long as somebody
+/// loads, they all have more time.
+void givePatience()
+{
+    constexpr float kWhileLoading = 30; // seconds
+    bool isLoading = false;
+    forEachPlayer([&](const blur::Player& player) { isLoading = isLoading || player.isLoading(); });
+    for (const Patience& one : g_patience)
+        one.set(isLoading ? std::max(one.usual, kWhileLoading) : one.usual);
 }
 
 /// Shows a short message on the screen when BlurScriptHook is there. The log gets it in any case, and everything once.
@@ -293,6 +334,7 @@ void frame()
 bool startLan(const Settings& settings)
 {
     g_settings = settings;
+    learnPatience();
     return hook(blur::address::kWriteMessage, &onWriteMessage, g_writeMessage) && hook(blur::address::kFillGrid, &onFillGrid, g_fillGrid)
         && hook(blur::address::kCountForCar, &onCountForCar, g_countForCar);
 }
@@ -300,6 +342,7 @@ bool startLan(const Settings& settings)
 void updateLan()
 {
     findStandIns();
+    givePatience();
     try {
         frame();
     } catch (const std::exception& error) {

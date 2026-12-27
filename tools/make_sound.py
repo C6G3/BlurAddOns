@@ -277,6 +277,7 @@ class Maker:
                                  resampled(sound.samples, RATE, rate) if ai else sound.samples, rate, sound.loops) for key, sound in sounds.items()}
             files[f"audio/{bank}.baf".lower()] = sound_files.write_bank(bank, stored)
         files[f"audio/{name}.wbl".lower()] = "".join(line + "\r\n" for line in listed).encode("latin-1")
+        files["audio/showroom.wav"] = in_the_showroom(self.archive, name, files)
         return files
 
     def _make_sounds(self, graph, layer, sounds, plan):
@@ -414,11 +415,19 @@ def filtered(samples, low=0.0, high=1e9, lifted=None):
     return np.fft.irfft(np.fft.rfft(samples, axis=0) * change, len(samples), axis=0)
 
 
-def listen(graphs, banks):
-    """A run through the revs: standing still, full throttle up to 7,000 rpm, and back with the foot off."""
-    times = np.arange(0, 13, STEP / RATE)
-    revs = np.interp(times, [0, 1.5, 7.5, 8, 12, 13], [0.08, 0.08, 0.7, 0.7, 0.08, 0.08])
-    throttle = np.interp(times, [0, 1.5, 1.6, 8, 8.1, 13], [0, 0, 1, 1, 0, 0])
+RUN = ([(0, 0.08), (1.5, 0.08), (7.5, 0.7), (8, 0.7), (12, 0.08), (13, 0.08)],  # standing still, up to 7,000 rpm, and back
+       [(0, 0), (1.5, 0), (1.6, 1), (8, 1), (8.1, 0), (13, 0)])
+# One touch of the pedal, as every car of the game does it when it is chosen in the showroom: it is loudest at once, and then dies away.
+SHOW = ([(0, 0.13), (0.1, 0.3), (0.34, 0.62), (0.46, 0.63), (0.9, 0.54), (1.5, 0.42), (2.2, 0.29), (3, 0.17), (3.7, 0.1), (4.2, 0.085)],
+        [(0, 0.7), (0.05, 1), (0.4, 1), (0.5, 0.55), (1.5, 0.35), (2.6, 0.2), (3.4, 0), (4.2, 0)])
+SHOW_FADES = [(0, 0), (0.03, 1), (1.2, 1), (2.1, 2), (3.1, 2.4), (4.2, 0)]  # the end is lifted: a car that stands is quiet
+SHOW_LEVEL = -13.5  # decibels in its loudest quarter of a second: as loud as the game's own at full volume
+
+
+def listen(graphs, banks, drive=RUN):
+    """What one hears while the revs and the throttle change: (time, share) for each. Returns the engine and the exhaust."""
+    times = np.arange(0, drive[0][-1][0], STEP / RATE)
+    revs, throttle = (np.interp(times, *zip(*points)) for points in drive)
     inputs = {"RPMInput": revs, "ThrottleAdjustedInput": throttle, "ForcedInductionInput": np.ones(len(times)),
               "CarOverallDamageLevelInput": np.full(len(times), 2.0)}
     engine, exhaust = (Player(graph, banks, inputs) for graph in graphs)
@@ -435,6 +444,27 @@ def listen(graphs, banks):
     return front, behind
 
 
+def heard(archive, name, files, drive=RUN):
+    """A sound of the game, or the one that is in these files, while somebody drives like this."""
+
+    def content(place):
+        return files.get(place.lower()) or archive.read("\\" + place.replace("/", "\\"))
+
+    graphs = [Graph(content(f"audio/dat/{name}_{layer}.dat")) for layer in ("engine", "exhaust")]
+    used = {graph.text(part.at) for graph in graphs for part in graph.parts if part.kind in LOOPS}
+    front, behind = listen(graphs, {bank: sound_files.read_bank(content(f"audio/{bank}.baf"))[1] for bank in used}, drive)
+    return front + behind
+
+
+def in_the_showroom(archive, name, files):
+    """What the car lets one hear when it is chosen there, as a .wav file. The game has only its own engines for that."""
+    both = heard(archive, name, files, SHOW)
+    both *= np.interp(np.arange(len(both)) / RATE, *zip(*SHOW_FADES))[:, None]
+    window = RATE // 4
+    level = np.sqrt(np.convolve((both ** 2).mean(axis=1), np.ones(window) / window, "valid").max())
+    return sound_files.wav_bytes(np.tanh(both * 10 ** (SHOW_LEVEL / 20) / level), RATE)  # a lone peak gets rounded, not cut
+
+
 def main():
     if len(sys.argv) != 4:
         sys.exit(__doc__)
@@ -442,14 +472,7 @@ def main():
     archive, name, files = Archive(game / "cache" / "root.pak"), folder.resolve().name, {}
     if (folder / "sound.json").exists():  # otherwise it is a sound of the game, to compare
         files = Maker(json.loads((folder / "sound.json").read_text(encoding="utf-8")), folder, archive).make(name)
-
-    def content(place):
-        return files.get(place.lower()) or archive.read("\\" + place.replace("/", "\\"))
-
-    graphs = [Graph(content(f"audio/dat/{name}_{layer}.dat")) for layer in ("engine", "exhaust")]
-    used = {graph.text(part.at) for graph in graphs for part in graph.parts if part.kind in LOOPS}
-    front, behind = listen(graphs, {bank: sound_files.read_bank(content(f"audio/{bank}.baf"))[1] for bank in used})
-    both = front + behind
+    both = heard(archive, name, files)
     sound_files.write_wav(target, both * 0.9 / np.abs(both).max(), RATE)
     print(f"{target}: {len(both) / RATE:.0f} s, up to 7,000 rpm and back")
 

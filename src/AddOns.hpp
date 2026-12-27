@@ -7,6 +7,7 @@
 //   addons\chiron\ui\data\chiron.bpr              pictures for the menus
 //   addons\chiron\loc\chiron.loc                  texts for the menus
 //   addons\chiron\audio\chiron.wbl                which sound banks its sound graphs need
+//   addons\chiron\audio\showroom.wav              how it revs in the showroom; without it one of the game's engines does
 //
 // What a plugin has to know about the car stands in a file named like that plugin. Where the file is missing, or the plugin,
 // all is as usual:

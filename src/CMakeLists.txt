@@ -8,17 +8,20 @@ add_library(addons STATIC
     GameCheck.cpp
     Guard.cpp
     Lan.cpp
+    Loading.cpp
+    LobbyCar.cpp
     Log.cpp
     LuaGuard.cpp
     Menus.cpp
     Package.cpp
     PakFile.cpp
     Pictures.cpp
+    Rev.cpp
     Settings.cpp
     Showroom.cpp
     Source.cpp
     Text.cpp)
-target_link_libraries(addons PUBLIC project_options minhook bcrypt user32 ws2_32)
+target_link_libraries(addons PUBLIC project_options minhook bcrypt dsound user32 ws2_32)
 
 add_library(BlurAddOns MODULE Plugin.cpp plugin.rc)
 target_link_libraries(BlurAddOns PRIVATE addons)

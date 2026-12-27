@@ -4,6 +4,7 @@ A bank holds sounds, a graph says how they are played: which one at which revs, 
 filters. Both formats are described in docs/formats/blur.md of the 26Viewer project.
 """
 
+import io
 import struct
 import wave
 from dataclasses import dataclass
@@ -236,11 +237,18 @@ def read_wav(path):
         return Recording(samples.mean(axis=1), file.getframerate())
 
 
-def write_wav(path, samples, rate):
+def wav_bytes(samples, rate):
+    """The content of a .wav file with 16 bits."""
     samples = np.clip(np.rint(np.atleast_2d(samples.T).T * FULL), -FULL, FULL - 1).astype("<i2")
-    with wave.open(str(path), "wb") as file:
+    content = io.BytesIO()
+    with wave.open(content, "wb") as file:
         file.setparams((samples.shape[1], 2, rate, 0, "NONE", None))
         file.writeframes(samples.tobytes())
+    return content.getvalue()
+
+
+def write_wav(path, samples, rate):
+    path.write_bytes(wav_bytes(samples, rate))
 
 
 def hash_of(name):

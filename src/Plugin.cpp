@@ -5,6 +5,8 @@
 #include "GameCheck.hpp"
 #include "Hook.hpp"
 #include "Lan.hpp"
+#include "Loading.hpp"
+#include "LobbyCar.hpp"
 #include "Log.hpp"
 #include "Menus.hpp"
 #include "Settings.hpp"
@@ -63,6 +65,7 @@ void __fastcall onRunConsole(void* ui, void* unused)
 {
     addon::updateMenus();
     addon::updateLan();
+    addon::updateShowroom(blur::uiLuaState(ui));
     g_menus->onFrame(blur::uiLuaState(ui));
     g_runConsole(ui, unused);
 }
@@ -89,7 +92,7 @@ void start()
     g_menus = new addon::Menus(builtInText(ID_ADDON_CARS), g_settings.anyEvent); // never deleted: the game calls into it until the very end
 
     // The last one is what brings the cars, so it only comes when everything they need is there.
-    if (MH_Initialize() == MH_OK && addon::startLan(g_settings) && addon::hookSounds() && addon::hookShowroom()
+    if (MH_Initialize() == MH_OK && addon::startLan(g_settings) && addon::hookSounds() && addon::hookShowroom() && addon::hookLoading() && addon::hookLobbyCar()
         && addon::hook(blur::address::kRunConsole, &onRunConsole, g_runConsole)
         && addon::hook(blur::address::kLoadDataFiles, &onLoadDataFiles, g_loadDataFiles))
         return;

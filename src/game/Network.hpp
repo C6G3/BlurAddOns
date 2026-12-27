@@ -5,6 +5,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
+#include <string>
 
 namespace blur {
 
@@ -45,11 +47,17 @@ struct Player {
     std::uint8_t unknown6[0x138 - 0x11D];
     CarChoice choice;
 
-    static constexpr int kGone = 0, kInLobby = 4, kReady = 6;
+    static constexpr int kGone = 0, kInLobby = 4, kReady = 6, kInRace = 16; ///< between the last two he loads the race
     static constexpr std::size_t kNameInUser = 16;
 
     bool isHere() const { return pad != 0xFF; }
-    const char* name() const { return reinterpret_cast<const char*>(user.bytes) + kNameInUser; }
+    bool isLoading() const { return state != kGone && state != kInLobby && state != kReady && state != kInRace; }
+    std::u16string name() const
+    {
+        char16_t letters[(sizeof(UserInfo) - kNameInUser) / sizeof(char16_t)] = {};
+        std::memcpy(letters, user.bytes + kNameInUser, sizeof(letters) - sizeof(char16_t)); // so there is always an end
+        return letters;
+    }
 };
 static_assert(offsetof(Player, local) == 0x0C && offsetof(Player, pad) == 0x41 && offsetof(Player, user) == 0x48);
 static_assert(offsetof(Player, state) == 0xE8 && offsetof(Player, number) == 0x11C && offsetof(Player, choice) == 0x138);

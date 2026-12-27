@@ -1,11 +1,13 @@
-# These don't need Blur: what goes from PC to PC in a local network, the files with the pictures of all add-ons, and what
-# an add-on says to BlurAdvancedCamera.
+# These don't need Blur: what goes from PC to PC in a local network, the files with the pictures of all add-ons, what an
+# add-on says to BlurAdvancedCamera, and the sound of a car in the showroom.
 add_executable(exchange_test ExchangeMain.cpp)
 target_link_libraries(exchange_test PRIVATE addons)
 add_executable(camera_test CameraMain.cpp)
 target_link_libraries(camera_test PRIVATE addons)
 add_executable(pictures_test PicturesMain.cpp)
 target_link_libraries(pictures_test PRIVATE addons)
+add_executable(rev_test RevMain.cpp)
+target_link_libraries(rev_test PRIVATE addons)
 
 # The others test the plugin against the real code of Blur.exe without starting the game. They need your own Blur.exe;
 # nothing of the game is part of this project.

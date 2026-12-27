@@ -1,5 +1,7 @@
 #include "Text.hpp"
 
+#include <windows.h>
+
 #include <algorithm>
 #include <cctype>
 
@@ -35,6 +37,15 @@ std::string_view takeUntil(std::string_view& text, char separator)
     const std::string_view part = text.substr(0, end);
     text.remove_prefix(std::min(end + 1, text.size()));
     return part;
+}
+
+std::string utf8(std::u16string_view text)
+{
+    const auto* letters = reinterpret_cast<const wchar_t*>(text.data());
+    const int count = static_cast<int>(text.size());
+    std::string result(static_cast<std::size_t>(WideCharToMultiByte(CP_UTF8, 0, letters, count, nullptr, 0, nullptr, nullptr)), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, letters, count, result.data(), static_cast<int>(result.size()), nullptr, nullptr);
+    return result;
 }
 
 std::string iniValue(std::string_view text, std::string_view key)

@@ -35,7 +35,7 @@ namespace {
 using blur::memoryAt;
 using rig::check;
 
-constexpr const char* kNames[] = {"Anna", "Ben", "Carla"};
+constexpr const char16_t* kNames[] = {u"Anna", u"B\u00E9n", u"Carla"};
 
 /// The game's session with three players, of whom one sits at this PC.
 class FakeSession {
@@ -57,7 +57,7 @@ public:
             player.state = blur::Player::kInLobby;
             player.number = static_cast<std::uint8_t>(10 + i);
             player.local[0] = {{127, 0, 0, static_cast<std::uint8_t>(i + 1)}, {}};
-            std::strcpy(reinterpret_cast<char*>(player.user.bytes) + blur::Player::kNameInUser, kNames[i]);
+            std::memcpy(player.user.bytes + blur::Player::kNameInUser, kNames[i], std::char_traits<char16_t>::length(kNames[i]) * sizeof(char16_t));
         }
     }
 
@@ -147,6 +147,25 @@ const blur::Car& gameCar(const char* name)
     throw std::runtime_error(std::format("the game has no {}", name));
 }
 
+/// How long a PC may be silent, for the host and for the others.
+bool isPatience(float ofHost, float ofOthers)
+{
+    addon::updateLan();
+    return memoryAt<float>(blur::address::kPatienceOfHost) == ofHost && memoryAt<float>(blur::address::kPatienceOfOthers) == ofOthers;
+}
+
+void checkPatience(FakeSession& session)
+{
+    constexpr int kLoads = 7;
+    check(isPatience(4, 6), "in the lobby whoever is silent for a few seconds is gone");
+    session.player(3).state = kLoads;
+    check(isPatience(30, 30), "  but not while somebody still loads the race");
+    session.player(3).state = blur::Player::kInRace;
+    check(isPatience(4, 6), "  and when everybody is there, it is as before");
+    session.player(3).state = blur::Player::kInLobby;
+    check(session.player(1).name() == u"Anna" && session.player(2).name() == u"B\u00E9n", "it knows the names of the players");
+}
+
 /// The one who drives the add-on car.
 void runFirst(FakeSession& session, const std::filesystem::path& received)
 {
@@ -155,6 +174,7 @@ void runFirst(FakeSession& session, const std::filesystem::path& received)
         throw std::runtime_error("there is no add-on with a car");
     session.player(1).choice = choiceOf(*car, 0x1234);
     addon::updateLan();
+    checkPatience(session);
 
     const blur::CarChoice sent = written(session.player(1).choice);
     const blur::Car* standIn = blur::findCar(sent.car);
