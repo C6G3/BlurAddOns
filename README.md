@@ -34,6 +34,9 @@ A car is a folder or a single `.pak` file. Put it into `[game folder]\addons` an
 switch it off, put a `_` in front of its name. There are no cars in the zip. Take them only from people you trust, like
 everything you download.
 
+[26Viewer](https://github.com/C6G3/26Viewer) has tools for them: with Blur open in it, **Tools → Addon Tools** lists your cars, makes a `.pak` file of a
+folder or a folder of a `.pak` file, and turns a `.blurcar` file from Blur Map Builder into an add-on.
+
 Where the game draws its own cars as blue silhouettes, each of yours shows its picture. There is room for the pictures of
 about 170 cars.
 
