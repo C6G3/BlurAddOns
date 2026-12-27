@@ -21,7 +21,7 @@ using Clock = std::chrono::steady_clock;
 
 constexpr const char* kOwnSound = "audio\\showroom.wav";
 constexpr float kNoEngine = 1000;                           ///< none of the game's engines has this number, so none is heard
-constexpr auto kDelay = std::chrono::milliseconds(330);     ///< after the player has chosen a car the game waits so long, too
+constexpr auto kDelay = std::chrono::milliseconds(760);     ///< after the player has chosen a car: the game's engines come after the whoosh of the menu, too
 
 Rev g_rev;
 int g_car = 0;                                  ///< the one that stands there, or 0

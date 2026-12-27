@@ -418,14 +418,18 @@ def filtered(samples, low=0.0, high=1e9, lifted=None):
 RUN = ([(0, 0.08), (1.5, 0.08), (7.5, 0.7), (8, 0.7), (12, 0.08), (13, 0.08)],  # standing still, up to 7,000 rpm, and back
        [(0, 0), (1.5, 0), (1.6, 1), (8, 1), (8.1, 0), (13, 0)])
 # One touch of the pedal, as every car of the game does it when it is chosen in the showroom: it is loudest at once, and then dies away.
-SHOW = ([(0, 0.13), (0.1, 0.3), (0.34, 0.62), (0.46, 0.63), (0.9, 0.54), (1.5, 0.42), (2.2, 0.29), (3, 0.17), (3.7, 0.1), (4.2, 0.085)],
-        [(0, 0.7), (0.05, 1), (0.4, 1), (0.5, 0.55), (1.5, 0.35), (2.6, 0.2), (3.4, 0), (4.2, 0)])
-SHOW_FADES = [(0, 0), (0.03, 1), (1.2, 1), (2.1, 2), (3.1, 2.4), (4.2, 0)]  # the end is lifted: a car that stands is quiet
-SHOW_LEVEL = -13.5  # decibels in its loudest quarter of a second: as loud as the game's own at full volume
+SHOW = ([(0, 0.11), (0.1, 0.25), (0.34, 0.53), (0.46, 0.54), (0.9, 0.47), (1.5, 0.36), (2.2, 0.25), (3, 0.15), (3.9, 0.085)],
+        [(0, 0.7), (0.05, 1), (0.4, 1), (0.5, 0.55), (1.5, 0.35), (2.6, 0.2), (3.4, 0), (3.9, 0)])
+SHOW_FADES = [(0, 0), (0.03, 1.2), (0.3, 1), (1.2, 0.9), (2.4, 0.75), (3, 0.6), (3.5, 0.4), (3.9, 0)]
+# The middle ones of the game's 27 engines there, recorded in the running game at full volume. One hears the exhaust, and the engine
+# far behind it. With the engine in front a car sounds thin, and to the ear much louder than the others.
+SHOW_ENGINE = -14    # decibels, against the exhaust
+SHOW_LEVEL = -15     # decibels in its loudest quarter of a second
 
 
-def listen(graphs, banks, drive=RUN):
-    """What one hears while the revs and the throttle change: (time, share) for each. Returns the engine and the exhaust."""
+def played(graphs, banks, drive):
+    """What the loops play while the revs and the throttle change: (time, share) for each. Returns the engine as one hears it, the exhaust
+    before the game's filters, and the throttle."""
     times = np.arange(0, drive[0][-1][0], STEP / RATE)
     revs, throttle = (np.interp(times, *zip(*points)) for points in drive)
     inputs = {"RPMInput": revs, "ThrottleAdjustedInput": throttle, "ForcedInductionInput": np.ones(len(times)),
@@ -438,27 +442,39 @@ def listen(graphs, banks, drive=RUN):
     front = filtered(engine.mixer("EngineMixer"), low=number("EngineFilter", 4), lifted=(number("EngineEQ", 4, 1000), number("EngineEQ", 0x24)))
     front += filtered(engine.mixer("InductionMixer"), high=960) + engine.mixer("SuperchargerMixer")
     front *= 10 ** (number("GlobalEngineVolume", 0) / 20)
-    behind = filtered(exhaust.mixer("ExhaustMixer"), low=90)
+    return front, exhaust.mixer("ExhaustMixer"), throttle
+
+
+def listen(graphs, banks, drive=RUN):
+    """What one hears in a race: the engine and the exhaust."""
+    front, behind, throttle = played(graphs, banks, drive)
+    behind = filtered(behind, low=90)
     pressed = np.repeat(throttle, STEP)[:, None]
     behind = filtered(behind, high=9600) * pressed + filtered(behind, high=960) * (1 - pressed)
     return front, behind
 
 
-def heard(archive, name, files, drive=RUN):
-    """A sound of the game, or the one that is in these files, while somebody drives like this."""
+def pieces(archive, name, files):
+    """The graphs of a sound and the banks they play, out of the game or out of these files."""
 
     def content(place):
         return files.get(place.lower()) or archive.read("\\" + place.replace("/", "\\"))
 
     graphs = [Graph(content(f"audio/dat/{name}_{layer}.dat")) for layer in ("engine", "exhaust")]
     used = {graph.text(part.at) for graph in graphs for part in graph.parts if part.kind in LOOPS}
-    front, behind = listen(graphs, {bank: sound_files.read_bank(content(f"audio/{bank}.baf"))[1] for bank in used}, drive)
-    return front + behind
+    return graphs, {bank: sound_files.read_bank(content(f"audio/{bank}.baf"))[1] for bank in used}
+
+
+def heard(archive, name, files, drive=RUN):
+    """A sound of the game, or the one that is in these files, while somebody drives like this."""
+    return sum(listen(*pieces(archive, name, files), drive))
 
 
 def in_the_showroom(archive, name, files):
     """What the car lets one hear when it is chosen there, as a .wav file. The game has only its own engines for that."""
-    both = heard(archive, name, files, SHOW)
+    front, behind, _ = played(*pieces(archive, name, files), SHOW)
+    behind = filtered(behind, low=28)  # with all of its bass
+    both = behind + front * 10 ** ((loudness(behind) + SHOW_ENGINE - loudness(front)) / 20)
     both *= np.interp(np.arange(len(both)) / RATE, *zip(*SHOW_FADES))[:, None]
     window = RATE // 4
     level = np.sqrt(np.convolve((both ** 2).mean(axis=1), np.ones(window) / window, "valid").max())
