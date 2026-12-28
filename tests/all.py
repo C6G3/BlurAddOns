@@ -22,6 +22,7 @@ def main():
     with tempfile.TemporaryDirectory(dir=PROJECT / "build") as folder:
         results["files with pictures"] = subprocess.run([PROJECT / "build/tests/Release/pictures_test.exe", folder]).returncode
         results["cars from PC to PC"] = subprocess.run([PROJECT / "build/tests/Release/exchange_test.exe", folder]).returncode
+    results["lamps in the game's materials"] = subprocess.run([sys.executable, tests / "shaders.py", game]).returncode
     results["the plugin in the ASI loader"] = subprocess.run([sys.executable, tests / "plugin.py", game]).returncode
     results["the pictures of 100 add-ons"] = subprocess.run([sys.executable, tests / "pictures.py", game]).returncode
     if any(path.is_dir() and not path.name.startswith("_") for path in (Path(game) / "addons").glob("*")):

@@ -5,7 +5,7 @@
 #include "Guard.hpp"
 #include "Hook.hpp"
 #include "Log.hpp"
-#include "Mirrors.hpp"
+#include "OwnSettings.hpp"
 #include "Pictures.hpp"
 #include "Source.hpp"
 #include "Text.hpp"
@@ -472,7 +472,7 @@ void load(const std::filesystem::path& place, std::vector<DataPack> packs, bool 
     if (!received) // nobody here sits in the car of another player
         attempt(addOn.name, [&] {
             for (const int car : addOn.cars)
-                rememberMirrors(car, own);
+                rememberOwnSettings(car, own);
             tellCamera(cameraSettings(), camera.empty() ? old : camera, addOn.name, addOn.cars);
         });
 

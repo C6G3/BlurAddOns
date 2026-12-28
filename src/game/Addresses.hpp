@@ -3,6 +3,7 @@
 // loaded at 0x00400000, so these addresses never move. They belong to one build of the game: GameCheck.cpp
 // compares the code at each of them before the plugin changes anything.
 
+#include "Math.hpp"
 #include "game/Lua.hpp"
 
 #include <cstddef>
@@ -163,6 +164,10 @@ inline constexpr std::uintptr_t kReadTexture = 0x006E1510;
 /// picture itself.
 inline constexpr std::uintptr_t kDrawMirror = 0x0042B0A0;
 
+/// The cameras of the race, and the car behind the number that they keep (pointer to the number, cdecl), or null.
+inline constexpr std::uintptr_t kCamerasOfRace = 0x0040AAD0;
+inline constexpr std::uintptr_t kVehicleOf = 0x00410080;
+
 /// Here stands the address of the object that shows the pictures, null until the game has started. It keeps the game's
 /// IDirect3DDevice9.
 inline constexpr std::uintptr_t kDisplay = 0x01143798;
@@ -270,12 +275,22 @@ struct MenuMessage {
 };
 static_assert(sizeof(MenuMessage) == 0x30);
 
+struct DrawnCar {
+    char unknown0[0x50];
+    addon::Frame frame; ///< where it is in this picture
+};
+static_assert(offsetof(DrawnCar, frame) == 0x50);
+
 /// A car that stands somewhere, or drives.
 struct Vehicle {
-    char unknown0[0x6F4];
+    char unknown0[0x228];
+    const DrawnCar* drawn;
+    char unknown1[0xA4];
+    int number;           ///< which car it is
+    char unknown2[0x420];
     float showroomEngine; ///< as in Car
 };
-static_assert(offsetof(Vehicle, showroomEngine) == 0x6F4);
+static_assert(offsetof(Vehicle, drawn) == 0x228 && offsetof(Vehicle, number) == 0x2D0 && offsetof(Vehicle, showroomEngine) == 0x6F4);
 
 /// The cars that are there. In the menus it is one.
 struct Showroom {

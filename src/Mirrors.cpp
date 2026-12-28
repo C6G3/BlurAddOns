@@ -1,10 +1,11 @@
 #include "Mirrors.hpp"
 
-#include "AddOns.hpp"
+#include "Device.hpp"
 #include "Guard.hpp"
 #include "Hook.hpp"
 #include "Log.hpp"
 #include "MirrorSetup.hpp"
+#include "OwnSettings.hpp"
 #include "game/Addresses.hpp"
 #include "game/Mirror.hpp"
 #include "game/Textures.hpp"
@@ -30,12 +31,6 @@ namespace {
 
 using Microsoft::WRL::ComPtr;
 
-// Places in the device's table of functions, and the register of g_vRenderColour in the shaders of the cars.
-constexpr std::size_t kReset = 16, kSetTexture = 65;
-constexpr UINT kRenderColour = 207;
-/// What glows, the game shows this much brighter than its picture is.
-constexpr float kGlow = 1.55f;
-
 /// A mirror of an add-on car.
 struct Wanted {
     int car;
@@ -56,16 +51,7 @@ struct Glass {
 std::array<Glass, 12> g_glasses;
 std::atomic<ULONGLONG> g_updated = 0; ///< when there was the last picture of what is behind the car
 
-void(__cdecl* g_readTexture)(void*, blur::Texture*) = nullptr;
 void(__fastcall* g_drawMirror)(blur::MirrorView*, void*, void*) = nullptr;
-HRESULT(WINAPI* g_setTexture)(IDirect3DDevice9*, DWORD, IDirect3DBaseTexture9*) = nullptr;
-HRESULT(WINAPI* g_reset)(IDirect3DDevice9*, D3DPRESENT_PARAMETERS*) = nullptr;
-
-IDirect3DDevice9* device()
-{
-    const auto display = *reinterpret_cast<const std::uintptr_t*>(blur::address::kDisplay);
-    return display != 0 ? *reinterpret_cast<IDirect3DDevice9* const*>(display + blur::address::kDeviceInDisplay) : nullptr;
-}
 
 void release(std::atomic<IDirect3DTexture9*>& picture)
 {
@@ -96,59 +82,31 @@ void meetTexture(const blur::Texture& texture)
         before->Release();
 }
 
-void __cdecl onReadTexture(void* stream, blur::Texture* texture)
-{
-    g_readTexture(stream, texture);
-    meetTexture(*texture);
-}
-
-HRESULT WINAPI onSetTexture(IDirect3DDevice9* graphics, DWORD stage, IDirect3DBaseTexture9* texture)
+bool findGlass(IDirect3DBaseTexture9* picture, Instead& instead)
 {
     constexpr ULONGLONG kStale = 500; // milliseconds without a picture: the game doesn't draw its mirror now
-    if (texture != nullptr) {
-        for (Glass& glass : g_glasses) {
-            if (glass.still.load(std::memory_order_relaxed) != texture)
-                continue;
-            glass.isSeen.store(true, std::memory_order_relaxed);
-            IDirect3DTexture9* const live = glass.live;
-            if (live == nullptr || GetTickCount64() - g_updated > kStale)
-                break;
-            const HRESULT result = g_setTexture(graphics, stage, live);
-            const float colour[4] = {1, 1, 1, glass.brightness.load(std::memory_order_relaxed) / kGlow};
-            graphics->SetPixelShaderConstantF(kRenderColour, colour, 1);
-            return result;
-        }
+    for (Glass& glass : g_glasses) {
+        if (glass.still.load(std::memory_order_relaxed) != picture)
+            continue;
+        glass.isSeen.store(true, std::memory_order_relaxed);
+        IDirect3DTexture9* const live = glass.live;
+        if (live == nullptr || GetTickCount64() - g_updated > kStale)
+            return false;
+        instead = {live, glass.brightness.load(std::memory_order_relaxed)};
+        return true;
     }
-    return g_setTexture(graphics, stage, texture);
+    return false;
 }
 
-/// The player has changed to another program or to another size of the picture. That only works when nobody holds on to pictures in the
-/// memory of the graphics card.
-HRESULT WINAPI onReset(IDirect3DDevice9* graphics, D3DPRESENT_PARAMETERS* how)
+void letGoOfGlasses()
 {
-    for (DWORD stage = 0; stage < 16; ++stage)
-        g_setTexture(graphics, stage, nullptr);
     for (Glass& glass : g_glasses)
         release(glass.live);
-    return g_reset(graphics, how);
 }
 
-bool hookDevice(IDirect3DDevice9& graphics)
-{
-    void** const functions = *reinterpret_cast<void***>(&graphics);
-    return hook(reinterpret_cast<std::uintptr_t>(functions[kReset]), &onReset, g_reset)
-        && hook(reinterpret_cast<std::uintptr_t>(functions[kSetTexture]), &onSetTexture, g_setTexture);
-}
-
-/// Somebody may be moving a mirror while he looks into it: what he has changed in the add-on's .ini counts at once.
+/// Somebody may be moving a mirror while he looks into it.
 void readChanges()
 {
-    static ULONGLONG looked = 0;
-    static std::vector<std::pair<int, std::filesystem::file_time_type>> known;
-    if (const ULONGLONG now = GetTickCount64(); now - looked < 1000)
-        return;
-    else
-        looked = now;
     std::vector<int> cars;
     {
         const std::lock_guard lock(g_wantedMutex);
@@ -156,19 +114,8 @@ void readChanges()
             if (glass.live != nullptr && std::ranges::find(cars, glass.car) == cars.end())
                 cars.push_back(glass.car);
     }
-    for (const int car : cars) {
-        const auto changed = changedAt(car, "BlurAddOns.ini");
-        if (!changed)
-            continue;
-        const auto before = std::ranges::find(known, car, &std::pair<int, std::filesystem::file_time_type>::first);
-        if (before == known.end()) {
-            known.emplace_back(car, *changed);
-        } else if (before->second != *changed) {
-            before->second = *changed;
-            if (const auto text = fileOf(car, "BlurAddOns.ini"))
-                rememberMirrors(car, {text->data(), text->size()});
-        }
-    }
+    for (const int car : cars)
+        readChangedSettings(car);
 }
 
 /// Copies its part of the picture for a glass. The first time, and when the picture has got another size, it needs a new place for it.
@@ -204,19 +151,9 @@ void update(Glass& glass, const MirrorSetup& setup, const blur::MirrorCamera& ca
 
 void updateGlasses(const blur::MirrorView& view)
 {
-    static bool isHooked = false, isPossible = true;
-    IDirect3DDevice9* const graphics = device();
-    if (graphics == nullptr || !isPossible)
-        return;
-    if (!isHooked) {
-        if (std::ranges::none_of(g_glasses, [](const Glass& glass) { return glass.still != nullptr; }))
-            return; // no such car is there
-        isHooked = true;
-        isPossible = hookDevice(*graphics);
-        if (!isPossible)
-            warning("The plugin can't step into the game's device. The mirrors keep the picture of the 3D model.");
-        return;
-    }
+    IDirect3DDevice9* const graphics = gameDevice();
+    if (graphics == nullptr || std::ranges::none_of(g_glasses, [](const Glass& glass) { return glass.still != nullptr; }) || !stepIntoDevice(*graphics))
+        return; // no such car is there, or no way in
     if (std::ranges::none_of(g_glasses, [](const Glass& glass) { return glass.isSeen.load(); }))
         return;
     readChanges();
@@ -272,6 +209,6 @@ void rememberMirrors(int car, std::string_view ini)
         g_wanted.push_back({car, std::move(mirror)});
 }
 
-bool hookMirrors() { return hook(blur::address::kReadTexture, &onReadTexture, g_readTexture) && hook(blur::address::kDrawMirror, &onDrawMirror, g_drawMirror); }
+bool hookMirrors() { return watchDevice({&meetTexture, &findGlass, &letGoOfGlasses}) && hook(blur::address::kDrawMirror, &onDrawMirror, g_drawMirror); }
 
 } // namespace addon

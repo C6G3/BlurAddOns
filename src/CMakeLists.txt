@@ -4,11 +4,14 @@ add_library(addons STATIC
     Camera.cpp
     CarFiles.cpp
     DataPack.cpp
+    Device.cpp
     Exchange.cpp
     GameCheck.cpp
     Guard.cpp
     Lamps.cpp
     Lan.cpp
+    LightSetup.cpp
+    Lights.cpp
     Loading.cpp
     LobbyCar.cpp
     Log.cpp
@@ -16,12 +19,15 @@ add_library(addons STATIC
     Menus.cpp
     MirrorSetup.cpp
     Mirrors.cpp
+    OwnSettings.cpp
     Package.cpp
     PakFile.cpp
     PartNames.cpp
     Pictures.cpp
     Rev.cpp
+    Sections.cpp
     Settings.cpp
+    ShaderPatch.cpp
     Showroom.cpp
     Silhouettes.cpp
     Source.cpp

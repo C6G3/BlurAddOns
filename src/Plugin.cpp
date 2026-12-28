@@ -4,6 +4,7 @@
 #include "AddOns.hpp"
 #include "GameCheck.hpp"
 #include "Hook.hpp"
+#include "Lights.hpp"
 #include "Lamps.hpp"
 #include "Lan.hpp"
 #include "Loading.hpp"
@@ -69,6 +70,7 @@ void __fastcall onRunConsole(void* ui, void* unused)
 {
     addon::updateMenus();
     addon::updateLan();
+    addon::updateLights();
     addon::updateShowroom(blur::uiLuaState(ui));
     g_menus->onFrame(blur::uiLuaState(ui));
     g_runConsole(ui, unused);
@@ -99,11 +101,13 @@ void start()
     if (MH_Initialize() == MH_OK && addon::startLan(g_settings) && addon::hookSounds() && addon::hookShowroom() && addon::hookLoading() && addon::hookLobbyCar()
         && addon::hookLamps() && addon::hook(blur::address::kRunConsole, &onRunConsole, g_runConsole)
         && addon::hook(blur::address::kLoadDataFiles, &onLoadDataFiles, g_loadDataFiles)) {
-        // The cars are complete without these three.
+        // The cars are complete without these.
         if (!addon::hookPartNames())
             addon::warning("The plugin can't step in where the game reads the names of parts. Engines and needles stay still.");
         if (!addon::hookMirrors())
             addon::warning("The plugin can't step in where the game draws its mirror. Those of the cars show the picture of the 3D model.");
+        if (!addon::hookLights())
+            addon::warning("The plugin can't step in where the game reads the pictures of 3D models. Lamps in the cabins look as in there, and shine on nothing.");
         if (!addon::hookSilhouettes())
             addon::warning("The plugin can't step in where the game reads its silhouettes. After a race those of other classes can be missing.");
         return;
@@ -171,6 +175,16 @@ extern "C" __declspec(dllexport) int __cdecl BlurAddOnsPart(const char* name)
     std::ranges::replace(word, ' ', '_');
     const std::optional<addon::PartNumbers> numbers = addon::numbersOfOwnPart(word);
     return numbers ? numbers->kind * 256 + numbers->place : -1;
+}
+
+/// For other plugins and their scripts: a light in the cabin of a car, by the name it has in the car's BlurAddOns.ini, "Arc" for [Light Arc].
+/// `how`: 1 switches it on, 0 off, 2 the other way round, and -1 only asks. Returns 1 when it is on afterwards, 0 when it is off, -1 when the car
+/// has no such light. From any thread.
+extern "C" __declspec(dllexport) int __cdecl BlurAddOnsLight(int car, const char* light, int how)
+{
+    if (light == nullptr || how < -1 || how > 2)
+        return -1;
+    return addon::switchLight(car, light, static_cast<addon::Switch>(how));
 }
 
 /// Ultimate ASI Loader calls this right after loading the file.

@@ -23,10 +23,11 @@ programs load its code and call the functions that the plugin uses; nothing in t
 | | |
 | --- | --- |
 | `src` | the plugin: `AddOns` brings cars into the game, `lua/addon_cars.lua` puts them into the menus, `Lan` and `Exchange` let the players of a LAN race see each other's, `CarFiles` and `DataPack` check what comes from another PC, `LobbyCar` lets one keep an add-on car after a race, `Loading` puts a mistake of the game right that could leave it on the loading screen, and `Showroom` and `Rev` let a new car rev with its own engine there |
+| `src/Device` | steps between the game and the graphics card, for `Mirrors` and `Lights`. `ShaderPatch` puts the lamps into the game's own materials: it adds instructions to the compiled pixel shaders of a car and its driver |
 | `src/Plugin.cpp` | also has `BlurAddOnsRead`, with which other plugins read a file of the add-on that brings a car, folder or `.pak`: BlurTriggers, for example |
 | `scripts` | what goes into the game's `scripts` folder besides the plugin |
 | `tools` | the programs the author makes the files of a car with |
-| `tests` | the test programs |
+| `tests` | the test programs. `shaders.py` puts lamps into every material of the game, and lets the graphics card check them |
 | `third_party` | [MinHook](https://github.com/TsudaKageyu/minhook), and the licence of the ASI loader |
 
 ## A release

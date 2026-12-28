@@ -43,6 +43,9 @@ theirs. There is room for the pictures of about 170 cars.
 **Live mirrors:** a car can show in its mirrors what is behind it, inside and on both doors, each its own part of it. It is what the game
 draws for the mirror at the top of the screen, so it costs next to nothing.
 
+**Lights in the cabin:** a car can have lamps inside that one switches on and off while driving: strips that glow like neon, and
+reading lamps whose light falls on the seats, the console and the driver. BlurTriggers and BlurScriptHook let you click their buttons.
+
 An add-on car can drive in every event, also where the event doesn't allow its class; `AnyEvent=0` in
 `[game folder]\scripts\BlurAddOns.ini` changes that.
 
@@ -55,7 +58,7 @@ They all work side by side, and none of them has to be there. An add-on car can 
 | [BlurAdvancedCamera](https://github.com/C6G3/BlurAdvancedCamera) | more views on your car, also from the driver's seat. The car says where your eyes belong; where you move the camera yourself comes first |
 | [BlurTriggers](https://github.com/C6G3/BlurTriggers) | opens doors and lids with the mouse. The car can have things to click, movements and sounds that only it has: a roof that folds itself away, for example (0.4 or newer) |
 | [BlurCef](https://github.com/C6G3/BlurCEF) | web pages in the game. The car can have live dials and displays on its dashboard |
-| [BlurScriptHook](https://github.com/C6G3/BlurScriptHook) | a console and Lua scripts. The car can have scripts of its own, which run while you drive it (0.12 or newer), and parts that move by themselves: the needle of its speedometer, an engine that shakes (0.14 or newer, with BlurTriggers 0.5). In any case it has to be **0.8 or newer** |
+| [BlurScriptHook](https://github.com/C6G3/BlurScriptHook) | a console and Lua scripts. The car can have scripts of its own, which run while you drive it (0.12 or newer), and parts that move by themselves: the needle of its speedometer, an engine that shakes (0.14 or newer, with BlurTriggers 0.5). From 0.15 on they also switch the lights in its cabin. In any case it has to be **0.8 or newer** |
 
 In the folder of a car, the settings for a plugin stand in a file called like the plugin, for example `BlurTriggers.ini`.
 
@@ -83,7 +86,9 @@ its engine, and driven in races with its own handling and engine sound. Races ov
 on one PC, of which only one had the car, from the lobby to the results. Also a car as a `.pak` file, with the places of its doors
 for BlurTriggers and a wing that shakes after a crash. A roof that opens with a click, which the other player of a race sees and hears
 as well. The lamps after a hit, in an add-on car and in one of the game's. Mirrors that show what is behind the car, three of them in one
-car. Silhouettes of new cars in the lists, next to the game's own, also after "Retry event" in a race for another class.
+car. Silhouettes of new cars in the lists, next to the game's own, also after "Retry event" in a race for another class. Lights in a cabin:
+a strip and two reading lamps, switched by clicking the buttons in the roof, in three races one after the other and after a visit to the
+desktop. One reading lamp cost nothing that could be measured, two of them 3 pictures per second out of 40 on that PC.
 
 Not tried in the running game yet: such a race with more than two players, the choice of cars in split screen, and 100 add-ons with
 pictures at once. If you try one of these, please [say how it went](https://github.com/C6G3/BlurAddOns/issues).

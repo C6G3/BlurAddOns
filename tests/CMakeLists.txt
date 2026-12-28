@@ -9,6 +9,10 @@ target_link_libraries(pictures_test PRIVATE addons)
 add_executable(rev_test RevMain.cpp)
 target_link_libraries(rev_test PRIVATE addons)
 
+# This one reads the game's shaders, and needs a graphics card.
+add_executable(shaders_test ShadersMain.cpp)
+target_link_libraries(shaders_test PRIVATE addons d3d9)
+
 # The others test the plugin against the real code of Blur.exe without starting the game. They need your own Blur.exe;
 # nothing of the game is part of this project.
 add_library(rig STATIC rig/BlurImage.cpp rig/GameData.cpp rig/GameFiles.cpp rig/GamePictures.cpp rig/GameUi.cpp)

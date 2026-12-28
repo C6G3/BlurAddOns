@@ -7,6 +7,7 @@ NAME_KEY = b"VXo40j3@$%\\%`x"
 PLAIN, ZLIB, BLOCKS = 1, 2, 4  # how the files of an archive are stored
 AS_IT_IS = 0xFFFFFFFF
 NO_PLACE = -1  # a folder
+BEFORE_THE_FILE = -1  # the older kind of archive has the stored size in front of every file
 
 
 class Archive:
@@ -16,9 +17,9 @@ class Archive:
         self.path = path
         with path.open("rb") as file:
             magic, version, self.alignment = struct.unpack("<4sII", file.read(12))
-            if magic != b"2KAP" or version != 2:
+            if magic != b"2KAP" or version not in (1, 2):
                 raise SystemExit(f"{path} is not an archive of Blur")
-            file.seek(0x10)
+            file.seek(0x24 if version == 1 else 0x10)
             self.stored_as = struct.unpack("<H", file.read(2))[0] & 0xFF
             file.seek(0x38)
             size, start = struct.unpack("<I", file.read(4))[0], 0x3C
@@ -31,7 +32,8 @@ class Archive:
             table = file.read(table_size)
         self.places = {}
         for at in range(0, table_size, table_size // count):
-            _, name_at, _, size, _, place, _, stored = struct.unpack_from("<IIIIQqII", table, at)
+            _, name_at, _, size, _, place = struct.unpack_from("<IIIIQq", table, at)
+            stored = struct.unpack_from("<I", table, at + 36)[0] if version == 2 else BEFORE_THE_FILE
             if place != NO_PLACE:
                 name = names[name_at:names.index(b"\0", name_at)].decode("latin-1").lower()
                 self.places[name] = (place * self.alignment, size, stored)
@@ -43,11 +45,13 @@ class Archive:
         place, size, stored = self.places[name.lower()]
         with self.path.open("rb") as file:
             file.seek(place)
+            if stored == BEFORE_THE_FILE:
+                stored = struct.unpack("<I", file.read(4))[0]
             data = file.read(stored)
         if self.stored_as == PLAIN or stored == size:
             return data
         if self.stored_as == ZLIB:
-            return zlib.decompress(data)
+            return zlib.decompressobj().decompress(data)
         block, out, at = struct.unpack_from("<I", data)[0], bytearray(), 4
         while len(out) < size:
             packed = struct.unpack_from("<I", data, at)[0]
