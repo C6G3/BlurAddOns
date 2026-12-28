@@ -106,6 +106,15 @@ inline constexpr std::uintptr_t kLanguageName = 0x00739250;
 inline constexpr std::uintptr_t kFindGadget = 0x00748B90;
 inline constexpr std::uintptr_t kGadgetLayerOffset = 0xA8;
 inline constexpr std::uintptr_t kShapeLengthOffset = 0x1A4;
+/// Its colour at each of the four corners, now and as it is in general, as bytes: how solid, red, green, blue. 0x66 of a colour is all of it,
+/// more glows.
+inline constexpr std::uintptr_t kGadgetColoursOffset = 0xD0;
+inline constexpr std::size_t kGadgetColoursSize = 8 * 4;
+
+/// The files with shapes (.ipf) that the menus use (Shapes in ECX, see Shapes.hpp): reads one more, "Ui\\Data\\ipf\\car_icons_a.ipf", and says
+/// whether that went well; and lets go of one, "car_icons_a".
+inline constexpr std::uintptr_t kReadShapes = 0x00773C20;
+inline constexpr std::uintptr_t kDropShapes = 0x007714F0;
 
 /// Playing with others (Network.hpp): is it running at all, the players of the session, the race and the party.
 inline constexpr std::uintptr_t kNetworkRunning = 0x011B4528;
@@ -142,6 +151,22 @@ inline constexpr std::uintptr_t kRememberCar = 0x00BA0180;
 /// Once per picture for the world that is on the screen, or is being loaded (world in ECX): when its scenery is there, the game goes on.
 inline constexpr std::uintptr_t kUpdateWorld = 0x00422340;
 inline constexpr std::uintptr_t kModeOffset = 0xC90; ///< in kGame: Mode, a race or the menus
+
+/// Takes the name of a part of a car apart, "e_headlight_topleft", and says what it is and where (names in ECX; the name, two numbers to write
+/// to). It writes nothing when it doesn't know the name.
+inline constexpr std::uintptr_t kReadPartName = 0x00710370;
+
+/// Reads a texture out of a 3D model (stream, texture; cdecl). Afterwards the texture has its name and its picture.
+inline constexpr std::uintptr_t kReadTexture = 0x006E1510;
+
+/// Draws what is behind the player's car, for the mirror in the middle of the screen (MirrorView in ECX, his view). Once per picture, before the
+/// picture itself.
+inline constexpr std::uintptr_t kDrawMirror = 0x0042B0A0;
+
+/// Here stands the address of the object that shows the pictures, null until the game has started. It keeps the game's
+/// IDirect3DDevice9.
+inline constexpr std::uintptr_t kDisplay = 0x01143798;
+inline constexpr std::uintptr_t kDeviceInDisplay = 0xC60;
 
 /// Tells the scripts of the menus something (kMenuPost in ECX, MenuMessage, -1).
 inline constexpr std::uintptr_t kTellMenus = 0x0074AD00;

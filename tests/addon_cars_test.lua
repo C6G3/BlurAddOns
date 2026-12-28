@@ -33,6 +33,7 @@ local buttons = {
     SetActive = function(id, active) gadgets[id].active = active end,
     SetParent = function(id, parent) gadgets[id].parent = parent end,
     ChangeTexture = function(texture, index, id) gadgets[id].textures[index + 1].filename = texture.filename end,
+    ChangeColour = function(id, colour) gadgets[id].colour = colour end,
     RenderBranchScan = function(id, kind) scanned[id] = kind end,
     AddButton = function(gadget)
         gadget.active = true
@@ -79,7 +80,9 @@ local function new_game(any_event)
         clear_shape = function(id) gadgets[id].drawn = 0 end,
         gadget_layer = function(id) return gadgets[id].layer end,
         guard = function(fn) return fn end,
+        is_outline = function(name) return name == "chiron" and game.has_outline == true end,
         online = function() return game.is_online end,
+        same_colours = function(from, to) gadgets[to].colour = gadgets[from].colour end,
         warn = function(text) game.warning = text end,
     }
     game.frame = assert(loadstring(source, "=addon_cars"))(host, game)
@@ -165,6 +168,20 @@ game.frame()
 check(picture.active == false and gadgets[shape].drawn == 1, "another car in the same place takes it away")
 name(shape, "chiron")
 check(#gadgets == 4 and picture.active == true, "and it comes back without a second picture")
+gadgets[shape].colour = "light blue"
+game.frame()
+check(picture.colour == nil and picture.colour_style == "NonBloomWhite", "a photo has its own colours")
+game.has_outline = true
+name(shape, "chiron")
+game.frame()
+check(picture.colour == "light blue", "an outline has those of a silhouette")
+gadgets[shape].colour = "dark blue"
+game.frame()
+check(picture.colour == "dark blue", "also when they change")
+game.has_outline = false
+name(shape, "chiron")
+game.frame()
+check(picture.colour == "NonBloomWhite", "and the next photo has its own again")
 name(shape, "something new")
 check(gadgets[shape].drawn == 100 and #gadgets == 4, "names that are not of an add-on car stay the game's business")
 name(shape, "chiron")

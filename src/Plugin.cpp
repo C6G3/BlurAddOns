@@ -10,8 +10,11 @@
 #include "LobbyCar.hpp"
 #include "Log.hpp"
 #include "Menus.hpp"
+#include "Mirrors.hpp"
+#include "PartNames.hpp"
 #include "Settings.hpp"
 #include "Showroom.hpp"
+#include "Silhouettes.hpp"
 #include "game/Addresses.hpp"
 #include "resource.h"
 #include "version.h"
@@ -95,8 +98,16 @@ void start()
     // The last one is what brings the cars, so it only comes when everything they need is there.
     if (MH_Initialize() == MH_OK && addon::startLan(g_settings) && addon::hookSounds() && addon::hookShowroom() && addon::hookLoading() && addon::hookLobbyCar()
         && addon::hookLamps() && addon::hook(blur::address::kRunConsole, &onRunConsole, g_runConsole)
-        && addon::hook(blur::address::kLoadDataFiles, &onLoadDataFiles, g_loadDataFiles))
+        && addon::hook(blur::address::kLoadDataFiles, &onLoadDataFiles, g_loadDataFiles)) {
+        // The cars are complete without these three.
+        if (!addon::hookPartNames())
+            addon::warning("The plugin can't step in where the game reads the names of parts. Engines and needles stay still.");
+        if (!addon::hookMirrors())
+            addon::warning("The plugin can't step in where the game draws its mirror. Those of the cars show the picture of the 3D model.");
+        if (!addon::hookSilhouettes())
+            addon::warning("The plugin can't step in where the game reads its silhouettes. After a race those of other classes can be missing.");
         return;
+    }
     addon::failure("The plugin can't step into the game's functions. There won't be any add-ons.");
 }
 
@@ -150,6 +161,16 @@ extern "C" __declspec(dllexport) int __cdecl BlurAddOnsList(int car, const char*
         addon::warning("The folder {} can't be read: {}.", folder, error.what());
         return -1;
     }
+}
+
+/// For other plugins: what the game calls a part with a name of our own, "e_EngineBlock" or "Needle Speed": its kind * 256 + its place. -1 when
+/// this is no such name. From any thread.
+extern "C" __declspec(dllexport) int __cdecl BlurAddOnsPart(const char* name)
+{
+    std::string word(name != nullptr ? name : "");
+    std::ranges::replace(word, ' ', '_');
+    const std::optional<addon::PartNumbers> numbers = addon::numbersOfOwnPart(word);
+    return numbers ? numbers->kind * 256 + numbers->place : -1;
 }
 
 /// Ultimate ASI Loader calls this right after loading the file.

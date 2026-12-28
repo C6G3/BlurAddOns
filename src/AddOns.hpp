@@ -12,7 +12,7 @@
 // What a plugin has to know about the car stands in a file named like that plugin. Where the file is missing, or the plugin,
 // all is as usual:
 //
-//   addons\chiron\BlurAddOns.ini                  for this one: see AddOn. (Until 0.10 it was called addon.ini)
+//   addons\chiron\BlurAddOns.ini                  for this one: see AddOn, and MirrorSetup.hpp. (Until 0.10 it was called addon.ini)
 //   addons\chiron\BlurAdvancedCamera.ini          where the views of that plugin are in this car
 //   addons\chiron\BlurTriggers.ini                what can be opened and clicked in it
 //   addons\chiron\animations\roof.cycle           ... clips that move its parts
@@ -51,6 +51,9 @@ const std::vector<AddOn>& addOns();
 /// isn't there. Of the car of another player there are only the files that he has sent. From any thread.
 std::optional<std::vector<char>> fileOf(int car, std::string_view file);
 
+/// When that file was changed last. Nothing when it isn't there, or when the add-on is a single file: nobody changes that while the game runs.
+std::optional<std::filesystem::file_time_type> changedAt(int car, std::string_view file);
+
 /// The names of the files in a folder of that add-on, "lua" for example, without those in folders inside it. What is switched off with a
 /// _ in front of its name isn't among them. Nothing when no add-on of this PC brings the car.
 std::optional<std::vector<std::string>> filesIn(int car, std::string_view folder);
@@ -73,5 +76,8 @@ bool hookSounds();
 /// Adds the pictures and texts of the add-ons to the game's menus. To be called for every frame of the menus:
 /// they are only there after a while, and the game forgets all texts when the language changes.
 void updateMenus();
+
+/// Whether the picture of an add-on's car with this name is an outline in one colour, which the menus have in white now (PictureFile::add).
+bool isOutline(std::string_view picture);
 
 } // namespace addon

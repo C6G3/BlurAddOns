@@ -168,11 +168,14 @@ end)
 
 -- The menus show a car as a silhouette, a "shape" with the name of the car's icon. For an add-on car there
 -- is no such shape, but there is a picture with that name. It becomes a part of the empty shape: so it
--- moves, grows and fades together with it.
+-- moves, grows and fades together with it. A picture that is an outline itself also has the colours that the
+-- game gives the shape: light blue for the chosen car, dark blue for the others.
 local PICTURE = "_addon_picture"
+local PLAIN = "NonBloomWhite"      -- the colours of the picture, as for the makers' logos; full white would glow
 local FOLLOW = 2 + 4 + 8 + 16 + 32 -- the shape's opacity, brightness, rotation, scale and position
 
 local shown = {}               -- the shapes that show a picture now: number of the shape -> number of the picture
+local outlined = {}            -- those of them whose picture is an outline: number of the shape -> true
 local icons, cars_seen = {}, 0 -- the icon names of all add-on cars
 
 local function is_addon_icon(name)
@@ -206,7 +209,7 @@ local function add_picture(shape, name)
         pos = { x = 0, y = 0, z = 0 },
         size = { x = width, y = height },
         justify = middle,
-        colour_style = "NonBloomWhite", -- as for the makers' logos; full white would glow
+        colour_style = PLAIN,
         flags = FOLLOW,
         textures = { { filename = name, pos = { u = 0, v = 0 }, size = { u = 1, v = 1 } } },
     })
@@ -229,6 +232,12 @@ hook(game.UIShape, "ChangeObjectName", function(original, shape, name, ...)
         if natives.UISystem.TextureValid(name) then
             local picture = picture_in(shape) or add_picture(shape, name)
             natives.UIButtons.ChangeTexture({ filename = name }, 0, picture)
+            if host.is_outline(name) then
+                outlined[shape] = true
+            elseif outlined[shape] then
+                outlined[shape] = nil
+                natives.UIButtons.ChangeColour(picture, PLAIN)
+            end
             natives.UIButtons.SetActive(picture, natives.UIButtons.IsActive(shape))
             shown[shape] = picture
         end
@@ -249,8 +258,11 @@ return function()
     end
     for shape, picture in pairs(shown) do
         if picture_in(shape) ~= picture then
-            shown[shape] = nil -- the menu was closed
+            shown[shape], outlined[shape] = nil, nil -- the menu was closed
         else
+            if outlined[shape] then
+                host.same_colours(shape, picture)
+            end
             local active = natives.UIButtons.IsActive(shape)
             if active ~= natives.UIButtons.IsActive(picture) then
                 natives.UIButtons.SetActive(picture, active)

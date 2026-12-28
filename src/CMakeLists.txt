@@ -14,12 +14,16 @@ add_library(addons STATIC
     Log.cpp
     LuaGuard.cpp
     Menus.cpp
+    MirrorSetup.cpp
+    Mirrors.cpp
     Package.cpp
     PakFile.cpp
+    PartNames.cpp
     Pictures.cpp
     Rev.cpp
     Settings.cpp
     Showroom.cpp
+    Silhouettes.cpp
     Source.cpp
     Text.cpp)
 target_link_libraries(addons PUBLIC project_options minhook bcrypt dsound user32 ws2_32)

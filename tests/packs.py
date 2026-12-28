@@ -34,7 +34,7 @@ SOUND_PACKS = [r"\gamedata\xt\audioentities.bin", r"\gamedata\xt\audio.bin"]  # 
 PICTURES = [rf"\ui\data\{name}.bpr" for name in ("ui_common", "ui_font_eur", "ui_frontend")]  # for its menus
 
 
-def sounds_of(add_ons):
+def sounds_of(add_ons, only_folders=False):
     """{path: content} of the sound files of all add-ons."""
     found = {}
     for add_on in add_ons.iterdir():
@@ -42,7 +42,7 @@ def sounds_of(add_ons):
             continue
         if add_on.is_dir():
             files = {name: content for name, (content, _) in make_pak.read_add_on(add_on).items()}
-        elif add_on.suffix.lower() == ".pak":
+        elif add_on.suffix.lower() == ".pak" and not only_folders:
             archive = Archive(add_on)
             files = {name: archive.read(name) for name in archive.names if name.startswith("\\audio\\")}
         else:
@@ -94,7 +94,7 @@ def main():
 
     add_ons = given.addons or given.game / "addons"
     with tempfile.TemporaryDirectory(dir=PROJECT / "build") as folder:
-        prepare(given.game, sounds_of(add_ons), Path(folder) / "game")
+        prepare(given.game, sounds_of(add_ons, only_folders=given.packed), Path(folder) / "game")
         if given.packed:
             (Path(folder) / "packed").mkdir()
             for add_on in (path for path in add_ons.iterdir() if path.is_dir() and not path.name.startswith("_")):

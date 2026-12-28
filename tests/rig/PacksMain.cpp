@@ -63,7 +63,9 @@ void checkForOthers(const addon::AddOn& addOn)
     for (const std::string& file : source.files())
         if (addon::isKind(file, "lua", ".lua"))
             scripts.push_back(std::filesystem::path(file).filename().string());
-    const std::optional<std::vector<std::string>> listed = addon::filesIn(addOn.cars.front(), "LUA");
+    std::optional<std::vector<std::string>> listed = addon::filesIn(addOn.cars.front(), "LUA");
+    if (listed)
+        std::erase_if(*listed, [](const std::string& file) { return !file.ends_with(".lua"); }); // (a text that explains the folder)
     check(addOn.received ? !listed : listed == scripts, std::format("  they {} see the {} scripts it has", addOn.received ? "can't" : "can", scripts.size()));
     check(!addon::filesIn(1, "lua") && (addOn.received || addon::filesIn(addOn.cars.front(), "no such folder")->empty()), "  and none where there are none");
 }
@@ -89,7 +91,8 @@ void checkArchive(const std::filesystem::path& addOn)
 {
     addon::PakFile archive(addOn);
     for (const addon::PakFile::Entry& entry : archive.entries()) {
-        if (entry.path.find('\\') == std::string::npos || isInFolderOfOthers(entry.path))
+        const bool isSoundOfPlugin = addon::isKind(entry.path, "audio", ".wav") || addon::isKind(entry.path, "audio", ".txt"); // every car can have a showroom.wav
+        if (entry.path.find('\\') == std::string::npos || isInFolderOfOthers(entry.path) || isSoundOfPlugin)
             continue; // for the plugin
         const bool found = rig::whereGameLooks("/" + entry.path) == "\\" + entry.path;
         check(found && rig::readInGame("/" + entry.path) == archive.read(entry), std::format("/{} is {}in {}", entry.path, found ? "" : "not ", addOn.filename().string()));

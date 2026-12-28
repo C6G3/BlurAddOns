@@ -6,6 +6,7 @@
 #include "game/Addresses.hpp"
 #include "game/Network.hpp"
 
+#include <cstring>
 #include <iterator>
 #include <utility>
 
@@ -51,9 +52,9 @@ int __cdecl warn(lua::State* L)
 }
 
 /// One of the pieces a menu consists of, by its number, or null.
-char* gadget(lua::State* L)
+char* gadget(lua::State* L, int argument = 1)
 {
-    const auto number = static_cast<unsigned>(lua::checknumber(L, 1));
+    const auto number = static_cast<unsigned>(lua::checknumber(L, argument));
     return reinterpret_cast<char*(__stdcall*)(unsigned)>(blur::address::kFindGadget)(number);
 }
 
@@ -75,10 +76,28 @@ int __cdecl clearShape(lua::State* L)
     return 0;
 }
 
+/// is_outline(name of a picture)
+int __cdecl isOutlinePicture(lua::State* L)
+{
+    lua::pushboolean(L, isOutline(lua::checklstring(L, 1, nullptr)));
+    return 1;
+}
+
+/// same_colours(gadget, other): gives the other one the colours of the first. The game can only change them, not tell them.
+int __cdecl sameColours(lua::State* L)
+{
+    const char* from = gadget(L);
+    char* to = gadget(L, 2);
+    if (from != nullptr && to != nullptr)
+        std::memcpy(to + blur::address::kGadgetColoursOffset, from + blur::address::kGadgetColoursOffset, blur::address::kGadgetColoursSize);
+    return 0;
+}
+
 void pushHost(lua::State* L, bool anyEvent)
 {
     constexpr std::pair<const char*, lua::CFunction> kFunctions[] = {
-        {"addon_cars", addOnCars}, {"clear_shape", clearShape}, {"gadget_layer", gadgetLayer}, {"guard", guardNative}, {"online", online}, {"warn", warn}};
+        {"addon_cars", addOnCars}, {"clear_shape", clearShape}, {"gadget_layer", gadgetLayer}, {"guard", guardNative},
+        {"is_outline", isOutlinePicture}, {"online", online}, {"same_colours", sameColours}, {"warn", warn}};
     lua::createtable(L, 0, static_cast<int>(std::size(kFunctions)) + 1);
     for (const auto& [name, function] : kFunctions) {
         lua::pushcclosure(L, function, 0);

@@ -136,7 +136,9 @@ local function start_plugin(game)
         clear_shape = function() end,
         gadget_layer = function() return 1 end,
         guard = function(fn) return fn end,
+        is_outline = function() return true end,
         online = function() return false end,
+        same_colours = function() end,
         warn = function(text) problems[#problems + 1] = text end,
     }
     return assert(loadstring(source, "=addon_cars"))(host, game)

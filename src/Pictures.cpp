@@ -24,6 +24,7 @@ constexpr std::uint32_t kMagic = 0x425A5232; // "2RZB"
 constexpr std::uint8_t kVersion = 3;
 constexpr std::uint8_t kNotPacked = 2;
 constexpr std::uint16_t kFlat = 1; ///< the only kind of picture that the menus take
+enum Format { kDxt1 = 1, kDxt3 = 3, kDxt5 = 5, kColour = 6, kGrey = 7 };
 
 constexpr std::size_t kMostRecords = 2048;     ///< the number of a picture has 11 bits for its place in the file
 constexpr std::size_t kMostTable = 0xFFFF;     ///< its size has 16 bits
@@ -31,11 +32,40 @@ constexpr std::size_t kMostPixels = 48u << 20; ///< the game reads them in one p
 
 [[noreturn]] void damaged() { throw std::runtime_error("its file with pictures is damaged"); }
 
+constexpr std::string_view kBadge = "man_"; ///< how the names of the makers' logos start
+
+/// Whether this picture (blue, green, red and how solid it is, one byte each, the colours stored by how solid they are) is see-through
+/// around something that is blue all over.
+bool isBlueOutline(std::span<const char> pixels)
+{
+    constexpr int kRounded = 2;
+    const auto at = [&](std::size_t i) { return static_cast<int>(static_cast<unsigned char>(pixels[i])); };
+    std::size_t solid = 0;
+    while (solid + 3 < pixels.size() && at(solid + 3) != 255)
+        solid += 4;
+    if (solid + 3 >= pixels.size() || at(solid) <= at(solid + 1) || at(solid + 1) <= at(solid + 2))
+        return false;
+    bool isAround = false;
+    for (std::size_t i = 0; i + 3 < pixels.size(); i += 4) {
+        const int share = at(i + 3);
+        isAround = isAround || share == 0;
+        for (std::size_t c = 0; c < 3; ++c)
+            if (const int difference = at(i + c) - at(solid + c) * share / 255; difference < -kRounded || difference > kRounded)
+                return false;
+    }
+    return isAround;
+}
+
+void makeWhite(std::span<char> pixels)
+{
+    for (std::size_t i = 0; i + 3 < pixels.size(); i += 4)
+        std::fill_n(pixels.begin() + static_cast<std::ptrdiff_t>(i), 3, pixels[i + 3]);
+}
+
 } // namespace
 
 std::uint64_t PictureFile::bytesOf(const Record& picture)
 {
-    enum Format { kDxt1 = 1, kDxt3 = 3, kDxt5 = 5, kColour = 6, kGrey = 7 };
     constexpr int kMostLevels = 16;
     if (picture.kind != kFlat || picture.levels == 0 || picture.levels > kMostLevels || picture.width == 0 || picture.height == 0)
         damaged();
@@ -85,14 +115,21 @@ bool PictureFile::add(std::span<const char> file)
     const std::size_t tableSize = (m_records.size() + records.size()) * sizeof(Record) + m_names.size() + names.size();
     if (m_records.size() + records.size() > kMostRecords || tableSize > kMostTable || (!m_records.empty() && m_pixels.size() + pixels.size() > kMostPixels))
         return false;
+    const std::size_t before = m_pixels.size();
+    m_pixels.insert(m_pixels.end(), pixels.begin(), pixels.end());
     for (Record& record : records) {
+        const std::string name(names.data() + record.name);
+        const std::span<char> own(m_pixels.data() + before + record.pixels, static_cast<std::size_t>(bytesOf(record)));
+        if (record.format == kColour && !name.starts_with(kBadge) && isBlueOutline(own)) {
+            makeWhite(own);
+            m_outlines.push_back(name);
+        }
         record.size = sizeof(Record);
         record.name = static_cast<std::uint16_t>(record.name + m_names.size());
-        record.pixels += static_cast<std::uint32_t>(m_pixels.size());
+        record.pixels += static_cast<std::uint32_t>(before);
     }
     m_records.insert(m_records.end(), records.begin(), records.end());
     m_names += names;
-    m_pixels.insert(m_pixels.end(), pixels.begin(), pixels.end());
     return true;
 }
 

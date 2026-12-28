@@ -5,6 +5,7 @@
 #include "Guard.hpp"
 #include "Hook.hpp"
 #include "Log.hpp"
+#include "Mirrors.hpp"
 #include "Pictures.hpp"
 #include "Source.hpp"
 #include "Text.hpp"
@@ -226,6 +227,7 @@ std::vector<ListedFile> g_bankLists;
 std::vector<PictureFile> g_pictures;     ///< those of all add-ons, not in the menus yet
 std::vector<ListedFile> g_picturesApart; ///< the same as the add-ons bring them, in a file each
 std::filesystem::path g_picturesFolder;  ///< where one of these add-ons is
+std::vector<std::string> g_outlines;     ///< the names of those in the menus that are the outline of a car
 std::vector<ListedFile> g_texts;
 int g_textsLength = 0; ///< of the game's list, after the add-ons' texts were added
 
@@ -297,6 +299,7 @@ void addAllPictures()
             together[i].write(file.path);
             addPictures(GamePath(std::format("{}\\{}", kFolder, name)));
             count += together[i].count();
+            g_outlines.insert(g_outlines.end(), together[i].outlines().begin(), together[i].outlines().end());
         }
         info("The menus have {} pictures of add-ons.", count);
     } catch (const std::exception& error) {
@@ -467,7 +470,11 @@ void load(const std::filesystem::path& place, std::vector<DataPack> packs, bool 
     for (int i = cars; i < carCount(); ++i) // new ones go to the end of the game's list
         addOn.cars.push_back(memoryAt<const blur::Car* const*>(blur::address::kCars)[i]->number);
     if (!received) // nobody here sits in the car of another player
-        attempt(addOn.name, [&] { tellCamera(cameraSettings(), camera.empty() ? old : camera, addOn.name, addOn.cars); });
+        attempt(addOn.name, [&] {
+            for (const int car : addOn.cars)
+                rememberMirrors(car, own);
+            tellCamera(cameraSettings(), camera.empty() ? old : camera, addOn.name, addOn.cars);
+        });
 
     if (received) { // the game has done its own part of this long ago
         if (hasSounds && soundList()->wirings.count > wirings)
@@ -495,6 +502,14 @@ std::optional<std::vector<char>> fileOf(int car, std::string_view file)
 {
     const std::optional<std::filesystem::path> place = placeOf(car, isCarFile(std::string(file)));
     return place ? Source(*place).readIfThere(file) : std::nullopt; // anew each time: whoever makes the car may be changing it
+}
+
+std::optional<std::filesystem::file_time_type> changedAt(int car, std::string_view file)
+{
+    const std::optional<std::filesystem::path> place = placeOf(car, isCarFile(std::string(file)));
+    std::error_code problem;
+    const auto time = place ? std::filesystem::last_write_time(*place / file, problem) : std::filesystem::file_time_type();
+    return place && !problem ? std::optional(time) : std::nullopt;
 }
 
 std::optional<std::vector<std::string>> filesIn(int car, std::string_view folder)
@@ -554,6 +569,11 @@ void updateMenus()
             attempt(g_texts[i].addOn, [&] { addTexts(g_texts[i], kFirstTextTable + static_cast<int>(i)); });
         g_textsLength = length;
     }
+}
+
+bool isOutline(std::string_view picture)
+{
+    return std::ranges::any_of(g_outlines, [&](const std::string& name) { return compareNoCase(name, picture) == 0; });
 }
 
 } // namespace addon

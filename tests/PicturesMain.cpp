@@ -5,7 +5,9 @@
 
 #include "Bytes.hpp"
 #include "Pictures.hpp"
+#include "Silhouettes.hpp"
 
+#include <array>
 #include <cstdint>
 #include <cstdio>
 #include <exception>
@@ -14,6 +16,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace addon;
@@ -126,6 +129,33 @@ void run(const std::filesystem::path& folder)
     PictureFile huge;
     check(huge.add(fileWith({{"p", 4096, 4096, 'x'}})) && !huge.add(fileWith({{"p", 1, 1, 'x'}})), "a larger one gets a file for itself");
 
+    // The outline of a car, blue on nothing, becomes white: the menus colour it then. Everything else stays as it is.
+    const auto drawn = [](const char* name, std::vector<std::array<int, 4>> pixels) { // blue, green, red, how solid
+        std::vector<char> file = fileWith({{name, static_cast<std::uint16_t>(pixels.size()), 1, 'x'}});
+        for (std::size_t i = 0; i < pixels.size() * 4; ++i)
+            file[file.size() - pixels.size() * 4 + i] = static_cast<char>(pixels[i / 4][i % 4]);
+        return file;
+    };
+    const auto after = [&](const std::vector<char>& file) {
+        PictureFile pictures;
+        pictures.add(file);
+        pictures.write(folder / "outline.bpr");
+        std::ifstream stream(folder / "outline.bpr", std::ios::binary);
+        const std::vector<char> now{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+        return std::pair(pictures.outlines(), std::vector<char>(now.end() - 16, now.end()));
+    };
+    const std::vector<std::array<int, 4>> blue{{0, 0, 0, 0}, {128, 79, 21, 128}, {255, 157, 42, 255}, {254, 158, 42, 255}};
+    const auto [names, white] = after(drawn("chiron", blue));
+    check(names == std::vector<std::string>{"chiron"} && white == std::vector<char>{0, 0, 0, 0, '\x80', '\x80', '\x80', '\x80', -1, -1, -1, -1, -1, -1, -1, -1}, "the blue outline of a car becomes white");
+    check(after(drawn("man_chiron", blue)).first.empty(), "a maker's logo doesn't");
+    auto other = blue;
+    other[3] = {200, 158, 42, 255};
+    check(after(drawn("chiron", other)).first.empty() && after(drawn("chiron", other)).second.back() == -1, "nor a picture with more than one colour");
+    other = blue;
+    other[0] = {255, 157, 42, 255};
+    check(after(drawn("chiron", other)).first.empty(), "nor one with nothing around it");
+    check(after(drawn("chiron", {{0, 0, 0, 0}, {21, 79, 128, 128}, {42, 157, 255, 255}, {42, 157, 255, 255}})).first.empty(), "nor an orange one: somebody wants it like that");
+
     const std::vector<char> good = fileWith(first);
     const auto changed = [&](std::size_t place, char value) {
         std::vector<char> file = good;
@@ -150,6 +180,8 @@ int main(int argc, char** argv)
         return 2;
     }
     try {
+        check(hasSilhouettes("car_icons_a") && hasSilhouettes("Ui\\Data\\ipf\\Car_Icons_D.ipf"), "the files with the silhouettes of one class are known");
+        check(!hasSilhouettes("car_icons") && !hasSilhouettes("car_icons_e") && !hasSilhouettes("Ui\\Data\\ipf\\fe_icons.ipf") && !hasSilhouettes(""), "and no others");
         run(argv[1]);
     } catch (const std::exception& error) {
         check(false, error.what());

@@ -24,9 +24,10 @@ Files that car.json can name, next to it or with a full path: "model", a 3D mode
 "wheels", the same for its wheels; "picture", the car for the menus, and "badge", the maker's logo (.png).
 With "share": false, other players in a local network see the car of the game that this one was made from.
 
-What a plugin has to know about the car stands in a file named like that plugin. BlurAddOns.ini is made from car.json; these
-stand next to it, and go into the add-on as they are. A plugin whose file isn't there does what it does with every car:
+What a plugin has to know about the car stands in a file named like that plugin. A plugin whose file isn't there does what it does with
+every car. These stand next to car.json, and go into the add-on as they are; only to BlurAddOns.ini the tool adds what car.json says:
 
+    BlurAddOns.ini            what its mirrors show: a section for each, [Mirror Left], with the lines Texture=, Look= and See=
     BlurAdvancedCamera.ini    where its views are in this car: Interior=0 0.05 0.1 moves the driver's eyes to the right, up
                               and forward; Far=1.6 0.15 and Close=0.68 0 are a distance and a height each
     BlurTriggers.ini          what can be opened and clicked in it, where that differs from other cars
@@ -323,6 +324,8 @@ def build_car(given):
         shutil.rmtree(out)
     out.mkdir(parents=True)
     ini = ADDON_INI.format(stand_in=game.names[base], share=int(recipe.get("share", True)))
+    if (own := given.car / "BlurAddOns.ini").exists():
+        ini += "\n" + own.read_text(encoding="utf-8")
     (out / "BlurAddOns.ini").write_text(ini, encoding="utf-8")
     (out / f"{key}.bin").write_bytes(flask_values.make(game.schema(CAR), records).write())
     # The game reads them in the order of their names. A sound looks up its wiring at once, so that comes before it.

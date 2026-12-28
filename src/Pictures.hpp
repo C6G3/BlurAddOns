@@ -14,7 +14,13 @@ class PictureFile {
 public:
     /// Adds the pictures of such a file. Returns false, and adds none, when there is no room for them. Throws
     /// std::runtime_error when the game would have trouble with that file, because now it would spoil the others too.
+    ///
+    /// The outline of a car in one blue all over is meant to look like the game's own ones. Those are white, and the menus colour
+    /// them: a lighter blue for the chosen car, a darker one for the others. So it becomes white here.
     bool add(std::span<const char> file);
+
+    /// The names of the pictures that are such outlines.
+    [[nodiscard]] const std::vector<std::string>& outlines() const { return m_outlines; }
 
     /// Needs at least one picture. Throws std::runtime_error when it fails.
     void write(const std::filesystem::path& file) const;
@@ -39,6 +45,7 @@ private:
     std::vector<Record> m_records;
     std::string m_names;
     std::vector<char> m_pixels;
+    std::vector<std::string> m_outlines;
 };
 
 } // namespace addon
