@@ -4,6 +4,7 @@
 //
 //   blur_plugin <Blur.exe>
 
+#include "BlurFiles.hpp"
 #include "BlurImage.hpp"
 #include "GameData.hpp"
 #include "GameUi.hpp"
@@ -17,6 +18,7 @@
 #include <exception>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <memory>
 #include <string>
 
@@ -37,10 +39,53 @@ std::string ask(void* ui, const std::string& code)
 
 bool has(const std::string& text, const std::string& part) { return text.find(part) != std::string::npos; }
 
+/// The players meet in their own network, or online, or not at all.
+enum class Session { None, Lan, Online };
+void meet(Session session)
+{
+    static unsigned char race[0x500] = {};
+    *reinterpret_cast<unsigned char**>(blur::address::kNetworkRace) = race;
+    *reinterpret_cast<bool*>(blur::address::kNetworkRunning) = session != Session::None;
+    race[0x411] = session == Session::Online;
+    race[0x412] = session != Session::None;
+}
+
+/// The files that all plugins share, by the header that other plugins use for it.
+void shareFiles(void* ui)
+{
+    std::filesystem::create_directories("scripts/mine/lib");
+    std::ofstream("scripts/mine/one.lua") << "one";
+    std::ofstream("scripts/mine/lib/two.lua") << "two";
+    check(blurfiles::isThere() && blurfiles::mount("lua", std::filesystem::absolute("scripts/mine")), "a plugin can put its folder into the tree");
+    check(!blurfiles::mount("addons/mine", std::filesystem::absolute("scripts/mine")) && !blurfiles::mount("../lua", "C:\\"), "  but not anywhere");
+    const auto isOpen = [] {
+        const auto content = blurfiles::read("lua/lib/two.lua");
+        return blurfiles::find("lua", "one.lua") == "lua\\one.lua" && content && std::string(content->begin(), content->end()) == "two" && blurfiles::size("lua/one.lua") == 3
+            && blurfiles::owner("lua/one.lua") == "" && blurfiles::list("lua").size() == 2;
+    };
+    const auto isClosed = [] {
+        return !blurfiles::find("lua", "one.lua") && !blurfiles::read("lua/lib/two.lua") && !blurfiles::size("lua/one.lua") && !blurfiles::owner("lua/one.lua")
+            && blurfiles::list("").empty();
+    };
+    check(isOpen(), "everybody finds its files");
+    check(!blurfiles::ofCar(1) && blurfiles::carsOf("nobody").empty(), "a car of the game has no add-on");
+    meet(Session::Lan);
+    rig::runUiFrame(ui);
+    check(isOpen(), "in a local network, too");
+    meet(Session::Online);
+    rig::runUiFrame(ui);
+    check(isClosed(), "in an online session nobody finds anything");
+    meet(Session::None);
+    rig::runUiFrame(ui);
+    check(isOpen(), "afterwards everything is there again");
+    const std::string log = rig::contentOf("scripts/BlurAddOns.log");
+    check(has(log, "Online session: the shared folders are closed") && has(log, "the shared folders are open again"), "and the log says so");
+}
+
 void run()
 {
     void* ui = rig::createGameUi();
-    check(LoadLibraryA("dinput8.dll") != nullptr, "the ASI loader (dinput8.dll) loads");
+    check(LoadLibraryW(std::filesystem::absolute("winmm.dll").c_str()) != nullptr, "the ASI loader (winmm.dll) loads");
     // The loader waits until the game calls one of a few Windows functions.
     GetModuleHandleA("kernel32.dll");
     GetStartupInfoA(std::make_unique<STARTUPINFOA>().get());
@@ -59,6 +104,7 @@ void run()
         check(has(other, "BlurScriptHook ") && !has(other, "ERROR") && !has(other, "different code"), "so does BlurScriptHook");
     }
 
+    shareFiles(ui);
     check(ask(ui, "return type(addon_cars) .. #addon_cars()") == "function0", "scripts can ask for the add-on cars");
     check(ask(ui, "return tostring(SinglePlayer.VehicleInfo())") == "nil", "the garage without a player gives what the game gives");
     check(ask(ui, "return tostring(UIShape.ChangeObjectName('nothing'))") == "nil", "so does a silhouette that isn't there");

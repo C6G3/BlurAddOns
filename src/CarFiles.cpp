@@ -37,42 +37,43 @@ bool isPlainName(std::string_view name)
 /// How a file starts, by which the game's formats can be told from each other and from programs.
 void checkStart(std::span<const char> content, std::string_view start)
 {
-    if (content.size() < 64 || !std::ranges::equal(content.first(start.size()), start))
+    if (content.size() < kFirstBytes || !std::ranges::equal(content.first(start.size()), start))
         throw std::runtime_error("it isn't what its name says");
 }
 
-void checkModel(std::span<const char> content)
+void checkModel(std::span<const char> content, std::uint64_t size)
 {
     constexpr std::string_view kStart("  CPModel\0\0\0", 12);
     checkStart(content, kStart);
-    if (ByteReader(content.subspan(kStart.size())).get<std::uint32_t>() > content.size())
+    if (ByteReader(content.subspan(kStart.size())).get<std::uint32_t>() > size)
         throw std::runtime_error("it is cut off");
 }
 
 /// A movement of parts, which only another plugin reads. There is no such file that is long.
-void checkClip(std::span<const char> content)
+void checkClip(std::span<const char> content, std::uint64_t size)
 {
-    constexpr std::size_t kLongest = 1'000'000;
-    const auto version = content.size() > 100 ? ByteReader(content).get<std::uint32_t>() : 0;
-    if ((version != 14 && version != 15) || content.size() > kLongest)
+    constexpr std::uint64_t kLongest = 1'000'000;
+    const auto version = size > 100 ? ByteReader(content).get<std::uint32_t>() : 0;
+    if ((version != 14 && version != 15) || size > kLongest)
         throw std::runtime_error("it isn't an animation");
 }
 
 /// The sound of a door or a motor, which only another plugin plays.
-void checkWave(std::span<const char> content)
+void checkWave(std::span<const char> content, std::uint64_t size)
 {
-    constexpr std::size_t kLongest = 2'000'000;
+    constexpr std::uint64_t kLongest = 2'000'000;
     checkStart(content, "RIFF");
-    if (!std::ranges::equal(content.subspan(8, 4), std::string_view("WAVE")) || content.size() > kLongest)
+    if (!std::ranges::equal(content.subspan(8, 4), std::string_view("WAVE")) || size > kLongest)
         throw std::runtime_error("it isn't a short sound");
 }
 
-void checkSounds(std::span<const char> content) { checkStart(content, "BANK"); }
-void checkSoundGraph(std::span<const char> content) { checkStart(content, "JBOA"); }
+void checkSounds(std::span<const char> content, std::uint64_t) { checkStart(content, "BANK"); }
+void checkSoundGraph(std::span<const char> content, std::uint64_t) { checkStart(content, "JBOA"); }
+void checkData(std::span<const char> content, std::uint64_t) { checkDataPack(content); }
 
 /// On every line a sound graph and the banks it plays from: "chiron_engine.dat,chiron.baf,Car_Common.baf,;", or "nil"
 /// in place of the banks.
-void checkBankList(std::span<const char> content)
+void checkBankList(std::span<const char> content, std::uint64_t)
 {
     std::string_view text(content.data(), content.size());
     bool good = !trimmed(text).empty();
@@ -91,15 +92,16 @@ void checkBankList(std::span<const char> content)
 
 struct Kind {
     std::string_view folder, ending;
-    void (*check)(std::span<const char> content);
+    void (*check)(std::span<const char> content, std::uint64_t size);
+    bool canBeLate = false; ///< then it is enough for the check to have the first bytes
 };
-constexpr Kind kKinds[] = {{"", ".bin", &checkDataPack},
-                           {"models\\vehicles", ".model", &checkModel},
-                           {"models\\vehicles\\wheels", ".model", &checkModel},
-                           {"audio", ".baf", &checkSounds},
+constexpr Kind kKinds[] = {{"", ".bin", &checkData},
+                           {"models\\vehicles", ".model", &checkModel, true},
+                           {"models\\vehicles\\wheels", ".model", &checkModel, true},
+                           {"audio", ".baf", &checkSounds, true},
                            {"audio", ".wbl", &checkBankList},
                            {"audio\\dat", ".dat", &checkSoundGraph},
-                           {"audio", ".wav", &checkWave},
+                           {"audio", ".wav", &checkWave, true},
                            {"animations", ".cycle", &checkClip}};
 
 const Kind* kindOf(const std::string& file)
@@ -117,16 +119,39 @@ bool isCarFile(const std::string& file) { return kindOf(file) != nullptr; }
 
 bool isExtra(const std::string& file) { return isKind(file, "animations", ".cycle") || isKind(file, "audio", ".wav"); }
 
-void checkCarFile(const std::string& file, std::span<const char> content)
+bool isLate(const std::string& file, const std::vector<std::string>& all)
+{
+    if (!isKind(file, "audio", ".baf"))
+        return isKind(file, "audio", ".wav") || compareNoCase(std::filesystem::path(file).extension().string(), ".model") == 0;
+    const std::string forOthers = file.substr(0, file.size() - std::string_view(".baf").size()) + "_ai.baf";
+    return std::ranges::any_of(all, [&](const std::string& other) { return compareNoCase(other, forOthers) == 0; });
+}
+
+bool canBeLate(const std::string& file)
 {
     const Kind* kind = kindOf(file);
-    if (kind == nullptr)
+    return kind != nullptr && kind->canBeLate;
+}
+
+static void check(const std::string& file, std::span<const char> content, std::uint64_t size)
+{
+    const Kind* kind = kindOf(file);
+    if (kind == nullptr || (content.size() != size && !kind->canBeLate))
         throw std::runtime_error("a car doesn't need the file " + file.substr(0, kLongestName));
     try {
-        kind->check(content);
+        kind->check(content, size);
     } catch (const std::runtime_error& error) {
         throw std::runtime_error(file + ": " + error.what());
     }
+}
+
+void checkCarFile(const std::string& file, std::span<const char> content) { check(file, content, content.size()); }
+
+void checkLateFile(const std::string& file, PieceReader& content)
+{
+    std::vector<char> start(static_cast<std::size_t>(std::min<std::uint64_t>(kFirstBytes, content.size())));
+    content.read(0, start);
+    check(file, start, content.size());
 }
 
 } // namespace addon

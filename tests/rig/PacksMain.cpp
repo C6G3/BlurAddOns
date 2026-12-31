@@ -19,6 +19,7 @@
 #include "Log.hpp"
 #include "Package.hpp"
 #include "PakFile.hpp"
+#include "Source.hpp"
 #include "Text.hpp"
 #include "game/Addresses.hpp"
 
@@ -141,19 +142,36 @@ void tryHarm(const addon::DataPack& pack)
     check(number(section(5) + 12) == 0 || refuses(texts, backslash), "  or names a file somewhere else");
 }
 
+/// What comes after the package, one file after the other.
+void bringLate(const std::filesystem::path& addOn, const addon::Visitor& visitor)
+{
+    for (const addon::LateFile& file : visitor.late) {
+        addon::PieceReader reader(addOn, file.name);
+        std::vector<char> content(file.size);
+        reader.read(0, content);
+        std::ofstream(visitor.folder / file.name, std::ios::binary).write(content.data(), static_cast<std::streamsize>(content.size()));
+        addon::PieceReader written(visitor.folder, file.name);
+        check(addon::hashOf(written) == file.hash, std::format("{} comes later ({:.1f} MB)", file.name, static_cast<double>(file.size) / 1048576));
+    }
+}
+
 /// Lets every add-on come as the car of another player, and brings it into the running game.
 void loadLate(const std::filesystem::path& addOns, const std::filesystem::path& cache)
 {
     for (const std::filesystem::path& place : addon::addOnsIn(addOns)) {
         addon::Source source(place);
-        const std::vector<char> package = addon::makePackage(source);
-        addon::Visitor visitor = addon::unpackPackage(package, cache / (place.stem().string() + "-" + addon::shortText(addon::hashOf(package))));
+        if (std::ranges::none_of(source.files(), [](const std::string& file) { return addon::isKind(file, "", ".bin"); }))
+            continue; // nobody can drive it, so it is never sent
+        const addon::Package package = addon::makePackage(place);
+        addon::Visitor visitor = addon::unpackPackage(package.bytes, cache / (place.stem().string() + "-" + addon::shortText(addon::hashOf(package.bytes))), 100 << 20);
+        bringLate(place, visitor);
         std::size_t onDisk = 0;
         for (const auto& entry : std::filesystem::recursive_directory_iterator(visitor.folder))
             onDisk += entry.path().extension() == ".bin" ? 1 : 0;
         check(onDisk == 0 && !visitor.packs.empty(), std::format("{} data packs stay in memory", visitor.packs.size()));
         std::ranges::for_each(visitor.packs, tryHarm);
-        check(addon::loadVisitor(std::move(visitor)), std::format("{} arrives while the game runs ({:.1f} MB)", place.filename().string(), static_cast<double>(package.size()) / 1048576));
+        check(addon::loadVisitor(std::move(visitor)), std::format("{} arrives while the game runs ({:.1f} of {:.1f} MB come first)", place.filename().string(),
+                                                                                static_cast<double>(package.bytes.size()) / 1048576, static_cast<double>(package.total()) / 1048576));
     }
 }
 
@@ -192,6 +210,10 @@ void run(const std::filesystem::path& folder, const std::filesystem::path& addOn
                                                          "table.sort(words) return table.concat(words, ', ')", car)).c_str());
         }
     for (const addon::AddOn& addOn : addon::addOns()) {
+        const std::string name = addon::fileTree()->nameOf(addOn.place);
+        const bool isRight = std::ranges::all_of(addOn.cars, [&](int car) { return addon::nameInTree(car) == (late ? "" : name); });
+        check(late ? name.empty() && isRight : isRight && addon::carsOf(name) == addOn.cars && !addon::fileTree()->list("addons\\" + name).empty(),
+              std::format("\"{}\" {} in the tree with the files that all share, with {} of {}", addOn.name, late ? "isn't" : "is", late ? "none" : "each", addOn.cars.size() == 1 ? "1 car" : std::to_string(addOn.cars.size()) + " cars"));
         if (std::filesystem::is_directory(addOn.place))
             checkFiles(addOn.place);
         else if (addOn.place.extension() == ".pak")

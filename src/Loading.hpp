@@ -1,6 +1,6 @@
 #pragma once
-// After a race the game comes back to its menus, and at times it stays on the loading screen for good. That is a mistake of its own, and
-// it happens above all after a race with others. This puts it right.
+// At times the game stays on the loading screen for good: after a race, above all one with others, and when a race starts while the menus are still
+// getting ready. These are two mistakes of its own. This puts them right.
 
 namespace addon {
 

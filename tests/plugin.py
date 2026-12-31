@@ -46,7 +46,7 @@ def main():
         (rig / folder).mkdir(parents=True)
         (rig / folder / "test.baf").write_text("something")
     shutil.copy(PROJECT / "build/tests/Release/blur_plugin.exe", rig)
-    shutil.copy(PROJECT / "dist/dinput8.dll", rig)
+    shutil.copy(PROJECT / "dist/winmm.dll", rig)
     for file in filter(None, (PROJECT / "dist/scripts/BlurAddOns.asi", given.beside)):
         shutil.copy(file, rig / "scripts")
     for file in (PROJECT / "src/lua/addon_cars.lua", PROJECT / "tests/addon_cars_test.lua", PROJECT / "tests/garage_test.lua"):

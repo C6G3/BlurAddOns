@@ -14,7 +14,6 @@ namespace {
 
 constexpr std::uint32_t kMagic = 0x50414B32; // "2KAP"
 constexpr std::uint16_t kPackedInBlocks = 4;
-constexpr std::uint32_t kBlock = 0x10000;
 constexpr std::uint32_t kAsItIs = 0xFFFFFFFF; ///< in place of a block's packed size: it isn't packed
 constexpr std::string_view kNameKey = "VXo40j3@$%\\%`x";
 
@@ -121,27 +120,49 @@ std::vector<char> PakFile::bytes(std::uint64_t place, std::uint64_t count)
     return data;
 }
 
+// A packed file: the size of a block, and then each block with its packed size in front.
+
+std::vector<std::uint64_t> PakFile::blocksOf(const Entry& entry)
+{
+    const std::uint64_t end = entry.place + entry.packedSize;
+    std::uint64_t place = entry.place;
+    const auto next = [&] {
+        const auto number = valueAt<std::uint32_t>(bytes(place, sizeof(std::uint32_t)), 0);
+        place += sizeof(number);
+        return number;
+    };
+    bool isGood = next() == kBlock;
+    std::vector<std::uint64_t> blocks;
+    for (std::uint64_t at = 0; at < entry.size && isGood; at += kBlock) {
+        blocks.push_back(place);
+        const std::uint32_t said = next(), size = said == kAsItIs ? kBlock : said;
+        place += size;
+        isGood = size <= kBlock && place <= end;
+    }
+    if (!isGood)
+        throw std::runtime_error(entry.path + " is damaged");
+    return blocks;
+}
+
+void PakFile::readBlock(std::uint64_t place, std::span<char> block)
+{
+    const auto said = valueAt<std::uint32_t>(bytes(place, sizeof(std::uint32_t)), 0);
+    const std::vector<char> packed = bytes(place + sizeof(said), said == kAsItIs ? block.size() : std::min(said, kBlock));
+    if (said == kAsItIs)
+        std::ranges::copy(packed, block.begin());
+    else if (!unpack(packed, block))
+        throw std::runtime_error("the archive is damaged");
+}
+
 std::vector<char> PakFile::read(const Entry& entry)
 {
     constexpr std::uint32_t kMost = 64 << 20; // data packs are much smaller
-    const std::vector<char> packed = bytes(entry.place, entry.packedSize);
-    if (entry.size > kMost || valueAt<std::uint32_t>(packed, 0) != kBlock)
-        throw std::runtime_error(entry.path + " is damaged");
+    const std::vector<std::uint64_t> blocks = blocksOf(entry);
+    if (entry.size > kMost)
+        throw std::runtime_error(entry.path + " is too big");
     std::vector<char> data(entry.size);
-    std::size_t from = 4;
-    for (std::size_t at = 0; at < data.size(); at += kBlock) {
-        const std::span block(data.data() + at, std::min<std::size_t>(kBlock, data.size() - at));
-        const auto said = valueAt<std::uint32_t>(packed, from);
-        const std::uint32_t size = said == kAsItIs ? kBlock : said;
-        from += 4;
-        if (size > kBlock || packed.size() - from < size)
-            throw std::runtime_error(entry.path + " is damaged");
-        if (said == kAsItIs)
-            std::memcpy(block.data(), packed.data() + from, block.size());
-        else if (!unpack(std::span(packed).subspan(from, size), block))
-            throw std::runtime_error(entry.path + " is damaged");
-        from += size;
-    }
+    for (std::size_t i = 0; i < blocks.size(); ++i)
+        readBlock(blocks[i], std::span(data).subspan(i * kBlock, std::min<std::size_t>(kBlock, data.size() - i * kBlock)));
     return data;
 }
 

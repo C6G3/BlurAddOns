@@ -14,11 +14,15 @@
 #include "Hook.hpp"
 #include "Lan.hpp"
 #include "Log.hpp"
+#include "PakFile.hpp"
+#include "Source.hpp"
+#include "Text.hpp"
 #include "game/Addresses.hpp"
 #include "game/Network.hpp"
 
 #include <windows.h>
 
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <cstring>
@@ -29,6 +33,8 @@
 #include <functional>
 #include <stdexcept>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace {
 
@@ -36,6 +42,26 @@ using blur::memoryAt;
 using rig::check;
 
 constexpr const char16_t* kNames[] = {u"Anna", u"B\u00E9n", u"Carla"};
+constexpr int kLoads = 7; ///< a player's state while the race is loading
+
+/// Opens a file as the game does it, on its thread for that (0x00519A10), and reads all of it.
+std::vector<char> openInGame(const std::filesystem::path& file)
+{
+    const auto createFile = memoryAt<decltype(&CreateFileA)>(0x00E530EC);
+    const HANDLE handle = createFile(file.string().c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_NO_BUFFERING, nullptr);
+    if (handle == INVALID_HANDLE_VALUE)
+        return {};
+    const DWORD size = GetFileSize(handle, nullptr);
+    std::vector<char> content((size + 4095) / 4096 * 4096);
+    DWORD read = 0;
+    char* const memory = static_cast<char*>(VirtualAlloc(nullptr, content.size() + 1, MEM_COMMIT, PAGE_READWRITE)); // Windows wants whole pages for this
+    const bool isGood = ReadFile(handle, memory, static_cast<DWORD>(content.size()), &read, nullptr) != FALSE;
+    std::copy_n(memory, isGood ? read : 0, content.begin());
+    content.resize(isGood ? read : 0);
+    VirtualFree(memory, 0, MEM_RELEASE);
+    CloseHandle(handle);
+    return content;
+}
 
 /// The game's session with three players, of whom one sits at this PC.
 class FakeSession {
@@ -157,10 +183,9 @@ bool isPatience(float ofHost, float ofOthers)
 
 void checkPatience(FakeSession& session)
 {
-    constexpr int kLoads = 7;
     check(isPatience(4, 6), "in the lobby whoever is silent for a few seconds is gone");
     session.player(3).state = kLoads;
-    check(isPatience(30, 30), "  but not while somebody still loads the race");
+    check(isPatience(90, 90), "  but not while somebody still loads the race");
     session.setOnline(true);
     check(isPatience(4, 6), "  online the plugin leaves that as it is");
     session.setOnline(false);
@@ -209,14 +234,55 @@ void runFirst(FakeSession& session, const std::filesystem::path& received)
     check(got.entries[0].choice.car == car->number && got.entries[0].choice.paint == 0x1234, "as a guest, it puts its own car back");
     check(got.entries[2].choice.car == standIn->number && got.entries[3].choice.car == standIn->number, "  and nobody else's");
 
+    std::ofstream(received / "owner.txt") << std::ranges::find_if(addon::addOns(), [](const addon::AddOn& addOn) { return !addOn.cars.empty(); })->place.string();
     std::ofstream(received / "stand-in.txt") << car->number << ' ' << standIn->number;
     updateUntil(120, [&] { return std::filesystem::exists(received / "finished.txt"); });
     session.setLan(false);
     addon::updateLan();
 }
 
+/// The race begins although the 3D models are still on their way, and then the other PC is gone.
+void checkFiles(FakeSession& session, const std::filesystem::path& received, const std::filesystem::path& archive, const std::string& standIn)
+{
+    std::string owner;
+    std::getline(std::ifstream(received / "owner.txt"), owner);
+    addon::Source source(owner);
+    const std::filesystem::path folder = addon::addOns().back().place;
+    session.player(2).state = kLoads;
+    addon::updateLan();
+    std::vector<std::filesystem::path> models;
+    for (const std::string& file : source.files())
+        if (file.ends_with(".model")) {
+            const auto begin = GetTickCount64();
+            const bool isRight = openInGame(folder / file) == source.read(file);
+            check(isRight, std::format("the game opens {} when it is here: after {:.1f} seconds, {:.1f} MB", file, static_cast<double>(GetTickCount64() - begin) / 1000,
+                                       static_cast<double>(source.size(file)) / 1048576));
+            models.push_back(file);
+        }
+    check(!models.empty(), "  it has models");
+    for (const auto& [kind, ending] : {std::pair("audio", ".baf"), std::pair("audio\\dat", ".dat")})
+        for (const std::string& file : source.files())
+            if (addon::isKind(file, kind, ending))
+                check(openInGame(folder / file) == source.read(file), std::format("  and {}", file));
+
+    session.player(2).state = blur::Player::kInLobby;
+    session.setLan(false);
+    addon::updateLan();
+    addon::PakFile game(archive);
+    for (const std::filesystem::path& model : models) {
+        const std::string wanted = (model.parent_path() / (standIn + ".model")).string();
+        const auto entry = std::ranges::find_if(game.entries(), [&](const addon::PakFile::Entry& one) { return addon::compareNoCase(one.path, wanted) == 0; });
+        check(std::filesystem::file_size(folder / model) == 0, std::format("after the session {} is gone", model.string()));
+        const std::vector<char> content = openInGame(folder / model);
+        check(content.size() > 1000 && (entry == game.entries().end() || content == game.read(*entry)), std::format("  and if the game wanted it, it would get {}", wanted));
+    }
+    session.setLan(true);
+    check(updateUntil(60, [&] { return std::ranges::all_of(models, [&](const std::filesystem::path& model) { return std::filesystem::file_size(folder / model) == source.size(model.string()); }); }),
+          "in the next session they come again");
+}
+
 /// The one who hasn't got the car.
-void runSecond(FakeSession& session, const std::filesystem::path& received)
+void runSecond(FakeSession& session, const std::filesystem::path& received, const std::filesystem::path& archive)
 {
     int car = 0, standIn = 0;
     session.player(2).choice = choiceOf(gameCar("Dodge_ViperACR_Stock"), 7);
@@ -233,6 +299,7 @@ void runSecond(FakeSession& session, const std::filesystem::path& received)
     const ULONGLONG begin = GetTickCount64();
     check(updateUntil(60, [&] { return blur::findCar(car) != nullptr; }), "the car arrives from the other PC");
     std::printf("      after %.1f seconds\n", static_cast<double>(GetTickCount64() - begin) / 1000);
+    checkFiles(session, received, archive, blur::findCar(standIn)->name);
     start = startOf(session);
     addon::showAddOnCars(start);
     check(start.entries[0].choice.car == car && start.entries[0].choice.paint == 0x1234, "now the race starts with it");
@@ -248,7 +315,7 @@ void runSecond(FakeSession& session, const std::filesystem::path& received)
     std::ofstream(received / "finished.txt") << "yes";
 }
 
-void run(const std::filesystem::path& folder, const std::filesystem::path& addOns, const std::filesystem::path& received, int here)
+void run(const std::filesystem::path& game, const std::filesystem::path& folder, const std::filesystem::path& addOns, const std::filesystem::path& received, int here)
 {
     addon::openLog(received / std::format("pc {}.log", here));
     if (MH_Initialize() != MH_OK || !addon::hookSounds())
@@ -257,6 +324,7 @@ void run(const std::filesystem::path& folder, const std::filesystem::path& addOn
     settings.cache = received / std::format("pc {}", here);
     settings.network = {127, 0, 0, static_cast<std::uint8_t>(here)};
     settings.port = 20198;
+    settings.archive = game / "cache" / "root.pak";
     check(addon::startLan(settings), std::format("PC {} starts", here));
     rig::createGameUi();
     rig::startGame(folder);
@@ -265,7 +333,7 @@ void run(const std::filesystem::path& folder, const std::filesystem::path& addOn
     rig::finishData();
     rig::startSound();
     static FakeSession session(here);
-    here == 1 ? runFirst(session, received) : runSecond(session, received);
+    here == 1 ? runFirst(session, received) : runSecond(session, received, settings.archive);
 
     std::ifstream said(received / std::format("pc {}.log", here));
     for (std::string line; std::getline(said, line);)
@@ -288,7 +356,7 @@ int main(int argc, char** argv)
         rig::resolveImports();
         rig::runAllInitialisers();
         rig::reportCrashes();
-        run(argv[2], argv[3], argv[4], argv[5][0] - '0');
+        run(std::filesystem::path(argv[1]).parent_path(), argv[2], argv[3], argv[4], argv[5][0] - '0');
     } catch (const std::exception& error) {
         check(false, error.what());
     }

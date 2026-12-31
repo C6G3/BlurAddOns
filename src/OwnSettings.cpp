@@ -1,6 +1,8 @@
 #include "OwnSettings.hpp"
 
 #include "AddOns.hpp"
+#include "CarLights.hpp"
+#include "Electrics.hpp"
 #include "Lights.hpp"
 #include "Mirrors.hpp"
 
@@ -23,6 +25,8 @@ void rememberOwnSettings(int car, std::string_view ini)
 {
     rememberMirrors(car, ini);
     rememberLights(car, ini);
+    rememberCarLights(car, ini);
+    rememberElectrics(car, ini);
 }
 
 void readChangedSettings(int car)

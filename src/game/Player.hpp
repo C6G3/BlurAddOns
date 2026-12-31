@@ -12,8 +12,19 @@ namespace blur {
 struct Camera {
     std::byte unknown00[0x2C];
     addon::Vec3 position; // 2C
+    std::byte unknown38[0x10];
+    float turn[4];        // 48  how it stands: a quaternion, x, y, z, w
+
+    addon::Frame frame() const
+    {
+        const auto [x, y, z, w] = turn;
+        return {{1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)},
+                {2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)},
+                {2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)},
+                position};
+    }
 };
-static_assert(offsetof(Camera, position) == 0x2C);
+static_assert(offsetof(Camera, position) == 0x2C && offsetof(Camera, turn) == 0x48);
 
 /// The cameras of one player on his car.
 struct Feed {

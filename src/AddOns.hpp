@@ -25,9 +25,11 @@
 // there, the folder counts. An add-on that is nothing but data can also be a single .bin in "addons".
 // tools/make_car.py makes the folder of a car.
 
+#include "FileTree.hpp"
 #include "Package.hpp"
 
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -38,6 +40,7 @@ namespace addon {
 struct AddOn {
     std::string name;            ///< chiron, or chiron.pak
     std::filesystem::path place; ///< its folder or file
+    std::string id;              ///< Id=: what it is called in the tree of files, whatever its folder or file is called. Can be empty
     std::vector<int> cars;       ///< what the game's functions want: Amax.LoadCar(number)
     std::string standIn;         ///< StandIn=: the car of the game that others see who don't have it
     bool shared = true;          ///< Share=: others in a LAN race see it and not the stand-in
@@ -57,6 +60,18 @@ std::optional<std::filesystem::file_time_type> changedAt(int car, std::string_vi
 /// The names of the files in a folder of that add-on, "lua" for example, without those in folders inside it. What is switched off with a
 /// _ in front of its name isn't among them. Nothing when no add-on of this PC brings the car.
 std::optional<std::vector<std::string>> filesIn(int car, std::string_view folder);
+
+/// The tree with everything that the add-ons of this PC and other plugins share (FileTree.hpp). The cars of other players are not in there: nobody
+/// here can ask for what they bring. In an online session it is empty; in a local network it isn't. From any thread.
+std::shared_ptr<const FileTree> fileTree();
+/// Once per picture: writes into the log when the tree closes, and when it opens again.
+void tellWhenOnline();
+/// Puts a folder on the disk into it, at this place: "lua". From any thread.
+void mountFolder(std::string_view where, const std::filesystem::path& folder);
+/// What the add-on that brings this car is called in there. Empty when none does. From any thread.
+std::string nameInTree(int car);
+/// The other way round: the cars that an add-on brings. Nothing when there is none of this name. From any thread.
+std::optional<std::vector<int>> carsOf(std::string_view name);
 
 /// The folders and files of every add-on in there that is switched on. Anything else, a text file say, isn't one.
 std::vector<std::filesystem::path> addOnsIn(const std::filesystem::path& folder);

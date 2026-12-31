@@ -23,6 +23,9 @@ struct Wave {
 /// Nothing when it isn't a .wav file, or one that is packed in some way.
 std::optional<Wave> waveFrom(std::span<const char> file);
 
+/// The window of the game: Windows only lets a program be heard that has one.
+HWND ownWindow();
+
 class Rev {
 public:
     Rev() = default;

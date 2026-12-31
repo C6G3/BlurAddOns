@@ -1,28 +1,28 @@
 #pragma once
 // Lets the PCs in a local network see, feel and hear each other's add-on cars.
 //
-// Every PC tells the others once a second which add-on cars its players drive. A PC that doesn't have such a car asks
-// for it piece by piece: for its data, its 3D models and its sounds, nothing else of the add-on. All of it goes through
-// one UDP port, on a thread of its own. This part knows nothing of the game: Lan.cpp tells it who plays, and brings cars
-// that have arrived into the game.
+// Every PC tells the others which add-on cars its players drive: at once when somebody takes another one, and once a second. A PC that hasn't got such a
+// car asks for it, first for its package, which is small, and then for one big file after the other (Package.hpp). Nobody gets anything he hasn't asked
+// for. When nobody drives the car any more, its files are deleted. All of it goes through one UDP port, on a thread of its own. This part knows nothing of
+// the game: Lan.cpp tells it who plays, and brings cars that have arrived into the game.
 
 #include "Package.hpp"
 
 #include <array>
-#include <atomic>
+#include <chrono>
 #include <compare>
 #include <cstdint>
 #include <filesystem>
-#include <functional>
 #include <map>
 #include <memory>
-#include <mutex>
 #include <optional>
+#include <span>
 #include <string>
-#include <thread>
 #include <vector>
 
 namespace addon {
+
+class ComingFiles;
 
 /// A PC in the network.
 struct Address {
@@ -39,37 +39,62 @@ struct DrivenCar {
     int car = 0;             ///< the number of the car
     int standIn = 0;         ///< the car of the game that stands for it where it isn't known
     std::string name;        ///< of the add-on
+    std::string title;       ///< what the car is called in the menus
+
+    // His PC says this about it.
+    bool isPacked = false;   ///< otherwise it is about to be, and the next ones are still missing
     Hash hash{};             ///< of its package
     std::uint32_t size = 0;  ///< of its package; 0: others only see the stand-in
+    std::uint64_t total = 0; ///< of everything it takes to see it
+
+    bool operator==(const DrivenCar&) const = default;
 };
 
 class Exchange {
 public:
     struct Options {
-        Address here;                 ///< the port to use, and 0.0.0.0 for all networks of this PC
-        std::filesystem::path folder; ///< for the 3D models and sounds of others' cars
-        std::uint32_t maxSize = 0;    ///< bytes
+        Address here;                                      ///< the port to use, and 0.0.0.0 for all networks of this PC
+        std::map<std::string, std::filesystem::path> ours; ///< the add-ons here that others may see: their names, and where they are
+        std::uint32_t maxSize = 0;                         ///< bytes
         bool send = true;
         bool receive = true;
+        std::chrono::milliseconds keepFor{60'000}; ///< the files of a car that nobody drives any more: he may take it again
     };
 
-    /// Gives the package of one of our add-ons, by its name. Called on the thread of the exchange. Nothing in it: others
-    /// only see the stand-in.
-    using MakePackage = std::function<std::vector<char>(const std::string& name)>;
-
-    /// Throws std::runtime_error when the port can't be used.
-    Exchange(Options options, MakePackage makePackage);
+    /// `coming` hears which files are here and which aren't. Throws std::runtime_error when the port can't be used.
+    Exchange(Options options, ComingFiles& coming);
     ~Exchange();
 
-    /// What goes on here. `others`: where the other players' PCs may be. `ours`: what is driven here; name and numbers
-    /// are enough. `quiet`: a race is running, nothing big goes through the network.
-    void update(std::vector<Address> others, std::vector<DrivenCar> ours, bool quiet);
+    enum class Stage {
+        Lobby,
+        Loading, ///< a race: files still come
+        Race     ///< nothing big goes through the network
+    };
+    /// What goes on here. `others`: where the other players' PCs may be. `ours`: what is driven here, without what his PC says about it.
+    void update(std::vector<Address> others, std::vector<DrivenCar> ours, Stage stage);
 
     /// What the others drive, as far as they have said so lately.
     std::vector<DrivenCar> theirs() const;
 
-    /// A car of theirs, once it is here and has been checked. Asking for one that isn't is what brings it.
-    std::optional<Visitor> visitor(const DrivenCar& car);
+    /// The package of a car of theirs, unpacked into this folder, once it is here and has been checked. Asking for one that isn't is what brings it. One
+    /// gets it once.
+    std::optional<Visitor> visitor(const DrivenCar& car, const std::filesystem::path& folder);
+
+    /// The big files of a visitor.
+    struct Wish {
+        Hash car{};                   ///< its package
+        std::filesystem::path folder; ///< as in Visitor
+        std::vector<LateFile> files;  ///< what is needed first comes first
+        std::vector<LateFile> others; ///< these only come when the game wants to open them
+    };
+    /// Everything that is to be here, until it says something else.
+    void wish(std::vector<Wish> wishes);
+    /// Whether its files are here. (Not the others.)
+    bool isHere(const Wish& wish) const;
+
+    enum class Contact { None, OtherVersion, Good };
+    /// Whether the plugin on a PC with one of these addresses has said something lately.
+    Contact contactWith(std::span<const Address> places) const;
 
     /// For the tests: loses this share of all packets.
     void loseSome(double share);

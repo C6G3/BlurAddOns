@@ -36,7 +36,8 @@ struct Player {
     std::uint32_t unknown1;
     NetAddress local[3]; ///< his PC in its own networks
     NetAddress fromOutside;
-    std::uint8_t unknown2[0x41 - 0x24];
+    std::uint8_t unknown2[0x40 - 0x24];
+    bool isSecond;    ///< he plays on the same PC as another one of the list
     std::uint8_t pad; ///< which one he plays with; 0xFF: on another PC
     std::uint8_t unknown3[6];
     UserInfo user;
@@ -59,7 +60,7 @@ struct Player {
         return letters;
     }
 };
-static_assert(offsetof(Player, local) == 0x0C && offsetof(Player, pad) == 0x41 && offsetof(Player, user) == 0x48);
+static_assert(offsetof(Player, local) == 0x0C && offsetof(Player, isSecond) == 0x40 && offsetof(Player, pad) == 0x41 && offsetof(Player, user) == 0x48);
 static_assert(offsetof(Player, state) == 0xE8 && offsetof(Player, number) == 0x11C && offsetof(Player, choice) == 0x138);
 
 struct Session {

@@ -3,14 +3,26 @@ add_library(addons STATIC
     AddOns.cpp
     Camera.cpp
     CarFiles.cpp
+    CarLightSetup.cpp
+    CarLights.cpp
+    CarSounds.cpp
+    CarState.cpp
+    ComingFiles.cpp
+    Controls.cpp
     DataPack.cpp
     Device.cpp
+    Electrics.cpp
     Exchange.cpp
+    FileTree.cpp
     GameCheck.cpp
+    Glow.cpp
+    Horns.cpp
+    Keys.cpp
     Guard.cpp
     Lamps.cpp
     Lan.cpp
     LightSetup.cpp
+    LightTalk.cpp
     Lights.cpp
     Loading.cpp
     LobbyCar.cpp
@@ -19,6 +31,7 @@ add_library(addons STATIC
     Menus.cpp
     MirrorSetup.cpp
     Mirrors.cpp
+    NetTalk.cpp
     OwnSettings.cpp
     Package.cpp
     PakFile.cpp
@@ -31,7 +44,9 @@ add_library(addons STATIC
     Showroom.cpp
     Silhouettes.cpp
     Source.cpp
-    Text.cpp)
+    Text.cpp
+    Value.cpp
+    WaitForFiles.cpp)
 target_link_libraries(addons PUBLIC project_options minhook bcrypt dsound user32 ws2_32)
 
 add_library(BlurAddOns MODULE Plugin.cpp plugin.rc)
@@ -39,5 +54,5 @@ target_link_libraries(BlurAddOns PRIVATE addons)
 configure_file(version.h.in version.h @ONLY)
 target_include_directories(BlurAddOns PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 # The script is a part of the resource file: build it again when the script changes.
-set_source_files_properties(plugin.rc PROPERTIES OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/lua/addon_cars.lua")
+set_source_files_properties(plugin.rc PROPERTIES OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/lua/addon_cars.lua;${CMAKE_CURRENT_SOURCE_DIR}/BlurAddOns.ini")
 set_target_properties(BlurAddOns PROPERTIES SUFFIX ".asi")

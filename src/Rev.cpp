@@ -21,7 +21,8 @@ LONG volumeOf(float volume)
     return volume < 0.001f ? DSBVOLUME_MIN : std::clamp(static_cast<LONG>(2000 * std::log10(volume)), DSBVOLUME_MIN + 0L, 0L);
 }
 
-/// The window of the game: Windows only lets a program be heard that has one.
+} // namespace
+
 HWND ownWindow()
 {
     HWND found = nullptr;
@@ -36,8 +37,6 @@ HWND ownWindow()
     EnumWindows(look, reinterpret_cast<LPARAM>(&found));
     return found;
 }
-
-} // namespace
 
 std::optional<Wave> waveFrom(std::span<const char> file)
 {

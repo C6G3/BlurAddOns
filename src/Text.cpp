@@ -48,6 +48,14 @@ std::string utf8(std::u16string_view text)
     return result;
 }
 
+std::u16string utf16(std::string_view text)
+{
+    const int count = static_cast<int>(text.size());
+    std::u16string result(static_cast<std::size_t>(MultiByteToWideChar(CP_UTF8, 0, text.data(), count, nullptr, 0)), u'\0');
+    MultiByteToWideChar(CP_UTF8, 0, text.data(), count, reinterpret_cast<wchar_t*>(result.data()), static_cast<int>(result.size()));
+    return result;
+}
+
 std::string iniValue(std::string_view text, std::string_view key)
 {
     while (!text.empty()) {

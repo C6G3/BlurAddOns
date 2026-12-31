@@ -16,7 +16,7 @@ void __fastcall onFlicker(blur::DamagedLamp* lamp, void* unused, std::uint32_t u
 {
     const bool wasFlickering = lamp->isFlickering;
     g_flicker(lamp, unused, unknown, seconds);
-    blur::LampPart* part = lamp->part;
+    blur::Part* part = lamp->part;
     if (!wasFlickering || lamp->isFlickering || part == nullptr || part->lamp == nullptr || part->lamp->kind != blur::Lamp::kLamp)
         return;
     // Only now, because somebody may have braked in the meantime.

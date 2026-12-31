@@ -1,5 +1,5 @@
 # These don't need Blur: what goes from PC to PC in a local network, the files with the pictures of all add-ons, what an
-# add-on says to BlurAdvancedCamera, and the sound of a car in the showroom.
+# add-on says to BlurAdvancedCamera, the sound of a car in the showroom, and its lamps with the values that all languages share.
 add_executable(exchange_test ExchangeMain.cpp)
 target_link_libraries(exchange_test PRIVATE addons)
 add_executable(camera_test CameraMain.cpp)
@@ -8,6 +8,8 @@ add_executable(pictures_test PicturesMain.cpp)
 target_link_libraries(pictures_test PRIVATE addons)
 add_executable(rev_test RevMain.cpp)
 target_link_libraries(rev_test PRIVATE addons)
+add_executable(lights_test LightsMain.cpp)
+target_link_libraries(lights_test PRIVATE addons)
 
 # This one reads the game's shaders, and needs a graphics card.
 add_executable(shaders_test ShadersMain.cpp)
@@ -26,6 +28,9 @@ function(add_rig_program name)
     target_link_options(${name} PRIVATE /BASE:0x50000000 /FIXED /DYNAMICBASE:NO /NXCOMPAT:NO /SAFESEH:NO)
 endfunction()
 
+# The tree with the files that plugins and add-ons share, see tests/files.py.
+add_rig_program(blur_files FilesMain.cpp)
+
 # Lets the game read add-ons, see tests/packs.py.
 add_rig_program(blur_packs rig/PacksMain.cpp)
 
@@ -34,6 +39,7 @@ add_rig_program(blur_lan rig/LanMain.cpp)
 
 # The finished plugin in the ASI loader, see tests/plugin.py.
 add_rig_program(blur_plugin rig/PluginMain.cpp)
+target_include_directories(blur_plugin PRIVATE "${PROJECT_SOURCE_DIR}/sdk")
 
 # "ctest --preset release" runs all of them, like tests/all.py.
 set(BLUR_FOLDER "" CACHE PATH "The folder with your Blur.exe, only read")

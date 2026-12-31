@@ -11,6 +11,9 @@
 
 namespace blur::address {
 
+/// The program itself, with what it says about the functions of Windows that it calls. (No function: see kPatienceOfHost.)
+inline constexpr std::uintptr_t kProgram = 0x400000;
+
 /// C_Ui: runs the text in the developers' (disconnected) script console. Called once per UI frame with the
 /// UI object in ECX - the place where the plugin does its work.
 inline constexpr std::uintptr_t kRunConsole = 0x0073C220;
@@ -97,6 +100,8 @@ inline constexpr std::uintptr_t kAddPictures = 0x0077B690;
 inline constexpr std::uintptr_t kTexts = 0x01160B1C;
 inline constexpr std::uintptr_t kTextsLengthOffset = 0x10;
 inline constexpr std::uintptr_t kAddTexts = 0x00740080;
+/// The text with a number, in the player's language (list in ECX): UTF-16, and an empty one when there is none.
+inline constexpr std::uintptr_t kTextOf = 0x0073F8E0;
 
 /// Returns the name of the game's language, for kAddTexts (kLanguage in ECX).
 inline constexpr std::uintptr_t kLanguage = 0x0115EBE8;
@@ -122,6 +127,21 @@ inline constexpr std::uintptr_t kNetworkRunning = 0x011B4528;
 inline constexpr std::uintptr_t kSession = 0x011B4530;
 inline constexpr std::uintptr_t kNetworkRace = 0x011B4550;
 inline constexpr std::uintptr_t kNetworkParty = 0x011B4554;
+
+/// The rules of a race, with its grid; and all of the network.
+inline constexpr std::uintptr_t kRules = 0x0111EDBC;
+inline constexpr std::uintptr_t kNetwork = 0x011B452C;
+/// Once per picture, between receiving and sending (what stands at kNetworkRace in ECX, seconds).
+inline constexpr std::uintptr_t kNetStep = 0x00B3EAF0;
+/// Sends a message once to a player (player in ECX, message, for the party or for the race, network). It says whether he is connected.
+inline constexpr std::uintptr_t kSendOnce = 0x00B42320;
+/// Such a message has come from another PC (what stands at kNetworkRace in ECX, message, its kind, from where, the sender's number, another thing). It
+/// says whether anybody knew what to do with it. The game's kinds are below 0x22, and with others it does nothing.
+inline constexpr std::uintptr_t kHearOnce = 0x00B33E00;
+
+/// What the lobby shows in the place of a variable text (LobbyTexts in ECX; its name): "PLAYER_INFO7" is the line below the name of player 7, and says
+/// what he drives or does. UTF-16, in LobbyTexts::text.
+inline constexpr std::uintptr_t kLobbyText = 0x00C48450;
 
 /// Puts bytes into a message for the other PCs: message in ECX, bytes, how many.
 inline constexpr std::uintptr_t kWriteMessage = 0x00B2E400;
@@ -152,10 +172,22 @@ inline constexpr std::uintptr_t kRememberCar = 0x00BA0180;
 /// Once per picture for the world that is on the screen, or is being loaded (world in ECX): when its scenery is there, the game goes on.
 inline constexpr std::uintptr_t kUpdateWorld = 0x00422340;
 inline constexpr std::uintptr_t kModeOffset = 0xC90; ///< in kGame: Mode, a race or the menus
+/// The world goes (World in ECX).
+inline constexpr std::uintptr_t kUnloadWorld = 0x00419FB0;
+/// Here stands the address of what loads the files of a world, on a thread of its own; and what lets that go on after it was held up (that in ECX).
+inline constexpr std::uintptr_t kLoader = 0x011A9F90;
+inline constexpr std::uintptr_t kLetLoaderGo = 0x008474E0;
+/// Shows the world, after there was only the loading screen (what stands at kGame in ECX).
+inline constexpr std::uintptr_t kShowWorld = 0x0084D400;
 
 /// Takes the name of a part of a car apart, "e_headlight_topleft", and says what it is and where (names in ECX; the name, two numbers to write
 /// to). It writes nothing when it doesn't know the name.
 inline constexpr std::uintptr_t kReadPartName = 0x00710370;
+
+/// Where a text has another one in it (blur::Text in ECX; that text, from which letter on), or -1. When the game builds a car, it gives the parts with
+/// certain words in their names a brightness of their own; the last of these words is e_licenseplate, and it stands only there.
+inline constexpr std::uintptr_t kFindInText = 0x004D1400;
+inline constexpr std::uintptr_t kLastOfLamps = 0xE9C17C;
 
 /// Reads a texture out of a 3D model (stream, texture; cdecl). Afterwards the texture has its name and its picture.
 inline constexpr std::uintptr_t kReadTexture = 0x006E1510;
@@ -179,6 +211,37 @@ inline constexpr std::uintptr_t kMenuPost = 0x01160B58;
 
 /// Once per picture for every damaged lamp (DamagedLamp in ECX, a number, seconds): it flickers for a while after a hit. See Lamps.hpp.
 inline constexpr std::uintptr_t kFlicker = 0x00720C70;
+
+/// How fast time goes for the cars, in kGame.
+inline constexpr std::uintptr_t kSpeedInGame = 0xCB0;
+
+/// Here stands the address of the list of all drivers, see Electrics.cpp.
+inline constexpr std::uintptr_t kDrivers = 0x01132CD4;
+
+/// The cameras of the race, once per picture: afterwards every camera is where the picture is taken from, and every car where it is in it (cameras
+/// in ECX, seconds).
+inline constexpr std::uintptr_t kShowCameras = 0x00409710;
+
+/// What Windows tells the game's window (window in ECX, handle, message, two numbers).
+inline constexpr std::uintptr_t kWindowMessage = 0x0084AE70;
+
+/// Gets a drawn car ready for the next picture (drawn car in ECX): here the game switches its lamps.
+inline constexpr std::uintptr_t kReadyCar = 0x006FEBD0;
+
+/// How a kind of part looks in a car (the looks of all in ECX; two lists of looks, kind, place): a record, or null. That of a lamp is a LampLook.
+inline constexpr std::uintptr_t kLookOfPart = 0x00722860;
+
+/// Something about a player has changed that the screen shows (in ECX; what, which player, a number to read it from). See CarState.cpp.
+inline constexpr std::uintptr_t kTellScreen = 0x00C918C0;
+
+/// The halos of far lamps ("AuxFlares"), for each view of the world: what of them can be seen in there (halos in ECX, view), and drawing them when
+/// everything solid is there (halos in ECX, view, two lists, range). kDrawLater puts a thing on the list of a view (view in ECX; the thing, the
+/// number of a material, 0, its place in the order, 0). Every thing says at its beginning by what it is drawn.
+inline constexpr std::uintptr_t kCollectHalos = 0x00B26840;
+inline constexpr std::uintptr_t kDrawHalos = 0x00B269E0;
+inline constexpr std::uintptr_t kDrawLater = 0x007A5490;
+inline constexpr std::uintptr_t kNumberOfHalos = 0x10;
+inline constexpr std::uintptr_t kMaterialOfHalos = 0x60;
 
 /// Counts a race with others towards a challenge of the car ("win with it"): the player's progress in ECX, the number of
 /// the car, which challenge, how much. For a car that isn't one of the game's own it reads from an address near 0.
@@ -205,14 +268,16 @@ struct Car {
     char unknown0[0x10];
     const char* name; ///< Koenigsegg_CCXR_Stock
     int number;       ///< what the game's functions want: Amax.LoadCar(number)
-    char unknown1[0x1C6];
+    char unknown1[4];
+    std::uint32_t title; ///< the number of a text: CCXR Edition
+    char unknown4[0x1BE];
     std::uint8_t content; ///< which download it belongs to, 0: the game itself
     char unknown2;
     int carClass;
     char unknown3[0x54];
     float showroomEngine; ///< AudioGarageID: which of the 42 engines one hears there
 };
-static_assert(offsetof(Car, number) == 0x14 && offsetof(Car, content) == 0x1DE && offsetof(Car, carClass) == 0x1E0);
+static_assert(offsetof(Car, number) == 0x14 && offsetof(Car, title) == 0x1C && offsetof(Car, content) == 0x1DE && offsetof(Car, carClass) == 0x1E0);
 static_assert(offsetof(Car, showroomEngine) == 0x238);
 
 /// What the menus tell their sounds.
@@ -242,6 +307,16 @@ struct Profile {
     LastCars last;
 };
 static_assert(offsetof(Profile, last) == 0x194);
+
+/// The scenery: that of a race, or the one behind the menus.
+struct World {
+    char unknown0[0x1CD4];
+    bool holdsLoader; ///< nothing is loaded while the graphics card gets everything
+    bool hasLetItGo;  ///< ... and that is over
+    char unknown1;
+    bool isReady; ///< and the rest of the game has heard of it
+};
+static_assert(offsetof(World, holdsLoader) == 0x1CD4 && offsetof(World, hasLetItGo) == 0x1CD5 && offsetof(World, isReady) == 0x1CD7);
 
 /// What is on the screen: a street with its cars.
 struct Scene {
@@ -275,6 +350,20 @@ struct MenuMessage {
 };
 static_assert(sizeof(MenuMessage) == 0x30);
 
+/// A wheel as the physics have it.
+struct Turning {
+    char unknown00[0x70];
+    float speed; ///< radians per second; less than 0 backwards
+};
+static_assert(offsetof(Turning, speed) == 0x70);
+
+struct WheelOfCar {
+    char unknown000[0x154];
+    const Turning* turning;
+    char unknown158[0x78];
+};
+static_assert(sizeof(WheelOfCar) == 0x1D0 && offsetof(WheelOfCar, turning) == 0x154);
+
 struct DrawnCar {
     char unknown0[0x50];
     addon::Frame frame; ///< where it is in this picture
@@ -287,9 +376,12 @@ struct Vehicle {
     const DrawnCar* drawn;
     char unknown1[0xA4];
     int number;           ///< which car it is
-    char unknown2[0x420];
+    char unknown2[0x14C];
+    const WheelOfCar* wheels; ///< four of them
+    char unknown3[0x2D0];
     float showroomEngine; ///< as in Car
 };
+static_assert(offsetof(Vehicle, wheels) == 0x420);
 static_assert(offsetof(Vehicle, drawn) == 0x228 && offsetof(Vehicle, number) == 0x2D0 && offsetof(Vehicle, showroomEngine) == 0x6F4);
 
 /// The cars that are there. In the menus it is one.
@@ -306,5 +398,18 @@ inline const Car* findCar(int number)
 {
     return reinterpret_cast<const Car*(__thiscall*)(std::uintptr_t, int)>(address::kFindCar)(address::kCarList, number);
 }
+
+/// What the menus call it. Only for the thread that runs them.
+inline const char16_t* titleOf(const Car& car)
+{
+    return reinterpret_cast<const char16_t*(__thiscall*)(std::uintptr_t, std::uint32_t)>(address::kTextOf)(address::kTexts, car.title);
+}
+
+/// See kLobbyText.
+struct LobbyTexts {
+    char unknown0[0x28];
+    char16_t text[0x100];
+};
+static_assert(offsetof(LobbyTexts, text) == 0x28);
 
 } // namespace blur

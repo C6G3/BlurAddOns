@@ -4,6 +4,17 @@
 #include "version.h"
 
 ID_ADDON_CARS RCDATA "lua/addon_cars.lua"
+ID_SETTINGS RCDATA "BlurAddOns.ini"
+
+// Horns, sirens, and the clicks in the cabin. POLICE_HORN is called "police horn.wav".
+HORN        WAVE "../sounds/horn.wav"
+POLICE_HORN WAVE "../sounds/police horn.wav"
+WAIL        WAVE "../sounds/wail.wav"
+YELP        WAVE "../sounds/yelp.wav"
+TWO_TONES   WAVE "../sounds/two tones.wav"
+INDICATOR_ON  WAVE "../sounds/indicator on.wav"
+INDICATOR_OFF WAVE "../sounds/indicator off.wav"
+LEVER         WAVE "../sounds/lever.wav"
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION ADDONS_VERSION_NUMBERS

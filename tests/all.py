@@ -18,7 +18,9 @@ def main():
     results = {
         "the places of the cameras": subprocess.run([PROJECT / "build/tests/Release/camera_test.exe"]).returncode,
         "the sound in the showroom": subprocess.run([PROJECT / "build/tests/Release/rev_test.exe"]).returncode,
+        "lamps and shared values": subprocess.run([PROJECT / "build/tests/Release/lights_test.exe"]).returncode,
     }
+    results["the files that all share"] = subprocess.run([sys.executable, tests / "files.py", game]).returncode
     with tempfile.TemporaryDirectory(dir=PROJECT / "build") as folder:
         results["files with pictures"] = subprocess.run([PROJECT / "build/tests/Release/pictures_test.exe", folder]).returncode
         results["cars from PC to PC"] = subprocess.run([PROJECT / "build/tests/Release/exchange_test.exe", folder]).returncode

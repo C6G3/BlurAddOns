@@ -4,14 +4,18 @@
 #include "Exchange.hpp"
 #include "Hook.hpp"
 #include "Log.hpp"
+#include "Source.hpp"
 #include "Text.hpp"
+#include "WaitForFiles.hpp"
 #include "game/Addresses.hpp"
 #include "game/Network.hpp"
 
 #include <windows.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -33,11 +37,28 @@ struct StandIn {
     std::uint8_t content = 0;
 };
 
+/// The car of another player that is in the game. What the game has heard of it stays until the end; its 3D models only while somebody drives it.
+struct Guest {
+    std::filesystem::path folder;
+    std::vector<int> cars;
+    Hash hash{}; ///< of the package it came with
+    std::vector<LateFile> late;
+};
+
 Settings g_settings;
 std::unique_ptr<Exchange> g_exchange; ///< only while there is a LAN session
 bool g_noExchange = false;            ///< it couldn't be opened; others see stand-ins then
-std::set<Hash> g_tried;               ///< cars of others that were brought into the game, or couldn't be
+std::vector<Guest> g_guests;
+std::set<Hash> g_tried;               ///< packages that were brought into the game, or couldn't be
 std::set<std::string> g_told;         ///< what the player has been told in this session
+std::map<std::uint64_t, ULONGLONG> g_met; ///< since when the others are in this session, by their numbers
+
+/// An add-on car in the lobby. The game itself only knows its stand-in there.
+struct Shown {
+    int standIn = 0;
+    std::u16string title;
+};
+std::map<int, Shown> g_shown; ///< by the number of the player. Only for the thread that runs the menus
 
 std::mutex g_mutex; // for the next two: messages may be written on another thread
 std::map<int, StandIn> g_standIns;
@@ -180,11 +201,11 @@ void learnPatience()
 }
 
 /// Who says nothing for 4 seconds is given up by the host, and after 6 by everybody else: "Lost connection to session". But a PC says
-/// nothing either while it reads the last files of a race, and with a slow disk, or a big add-on, that takes longer. So as long as somebody
-/// loads, they all have more time. Online it stays as it is: there the plugin leaves the game alone.
+/// nothing either while it reads the last files of a race, and with a slow disk, or a car that is still on its way, that takes longer. So as
+/// long as somebody loads, they all have more time. Online it stays as it is: there the plugin leaves the game alone.
 void givePatience()
 {
-    constexpr float kWhileLoading = 30; // seconds
+    constexpr float kWhileLoading = 90; // seconds: longer than the game waits for files (ComingFiles::Patience)
     bool isLoading = false;
     if (blur::isLan())
         forEachPlayer([&](const blur::Player& player) { isLoading = isLoading || player.isLoading(); });
@@ -192,12 +213,20 @@ void givePatience()
         one.set(isLoading ? std::max(one.usual, kWhileLoading) : one.usual);
 }
 
-/// Shows a short message on the screen when BlurScriptHook is there. The log gets it in any case, and everything once.
-void tell(const std::string& text)
+/// Writes something into the log, once in a session.
+bool note(const std::string& text)
 {
-    if (!g_told.insert(text).second)
+    const bool isNew = g_told.insert(text).second;
+    if (isNew)
+        info("LAN: {}", text);
+    return isNew;
+}
+
+/// ... and shows it on the screen as well, when BlurScriptHook is there. Only for what the player can do something about: he wants to see the game.
+void warn(const std::string& text)
+{
+    if (!note(text))
         return;
-    info("LAN: {}", text);
     using Notify = void(__cdecl*)(const char* text, float seconds);
     const HMODULE other = GetModuleHandleW(L"BlurScriptHook.asi");
     if (const auto notify = other != nullptr ? reinterpret_cast<Notify>(GetProcAddress(other, "BlurScriptHookNotify")) : nullptr)
@@ -206,9 +235,12 @@ void tell(const std::string& text)
 
 // The game's functions ---------------------------------------------------------------------------
 
+void waitForCars();
+
 bool(__fastcall* g_writeMessage)(void* message, void*, const void* bytes, int size) = nullptr;
 int(__fastcall* g_fillGrid)(void* rules, void*, void* settings, int number) = nullptr;
 void(__fastcall* g_countForCar)(void* progress, void*, int car, int challenge, int amount) = nullptr;
+const char16_t*(__fastcall* g_lobbyText)(blur::LobbyTexts* texts, void*, const char* name) = nullptr;
 
 bool __fastcall onWriteMessage(void* message, void* unused, const void* bytes, int size)
 {
@@ -225,9 +257,31 @@ int __fastcall onFillGrid(void* rules, void* unused, void* settings, int number)
 {
     void* part = *reinterpret_cast<void**>(memoryAt<char*>(blur::address::kGame) + blur::address::kRaceDataOffset);
     char* data = reinterpret_cast<char*(__thiscall*)(void*)>(blur::address::kRaceData)(part);
-    if (data != nullptr && *data != 0) // there is something the host has sent, or this PC as the host
+    if (data != nullptr && *data != 0) { // there is something the host has sent, or this PC as the host
+        try {
+            waitForCars();
+        } catch (const std::exception& error) {
+            failure("LAN: {}.", error.what());
+        }
         showAddOnCars(*reinterpret_cast<blur::RaceStart*>(data + 8));
+    }
     return g_fillGrid(rules, unused, settings, number);
+}
+
+/// Below the name of every player in the lobby there is his car, or what he does. An add-on car of somebody else would have the name of its stand-in.
+const char16_t* __fastcall onLobbyText(blur::LobbyTexts* texts, void* unused, const char* name)
+{
+    constexpr std::string_view kInfo = "PLAYER_INFO"; // and then his number
+    const char16_t* const text = g_lobbyText(texts, unused, name);
+    if (g_shown.empty() || text != texts->text || name == nullptr || !std::string_view(name).starts_with(kInfo))
+        return text;
+    const auto shown = g_shown.find(std::atoi(name + kInfo.size()));
+    const blur::Car* const standIn = shown != g_shown.end() ? blur::findCar(shown->second.standIn) : nullptr;
+    if (standIn != nullptr && std::u16string_view(text) == blur::titleOf(*standIn)) {
+        const std::size_t length = shown->second.title.copy(texts->text, std::size(texts->text) - 1);
+        texts->text[length] = 0;
+    }
+    return text;
 }
 
 /// The game has challenges only for its own cars, and crashes when it looks for those of another one.
@@ -237,50 +291,173 @@ void __fastcall onCountForCar(void* progress, void* unused, int car, int challen
         g_countForCar(progress, unused, car, challenge, amount);
 }
 
-std::vector<char> packageOf(const std::string& name, const std::map<std::string, std::filesystem::path>& places)
-{
-    const auto place = places.find(name);
-    if (place == places.end())
-        return {};
-    Source source(place->second);
-    return makePackage(source);
-}
-
 std::unique_ptr<Exchange> openExchange()
 {
-    std::map<std::string, std::filesystem::path> places; // for the thread of the exchange, so it's a copy
+    std::map<std::string, std::filesystem::path> ours; // for the thread of the exchange, so it's a copy
     for (const AddOn& addOn : addOns())
         if (addOn.shared && !addOn.received)
-            places.emplace(addOn.name, addOn.place);
+            ours.emplace(addOn.name, addOn.place);
     return std::make_unique<Exchange>(
-        Exchange::Options{.here = {g_settings.network, g_settings.port}, .folder = g_settings.cache, .maxSize = g_settings.maxSize, .send = g_settings.send, .receive = g_settings.receive},
-        [places](const std::string& name) { return packageOf(name, places); });
+        Exchange::Options{.here = {g_settings.network, g_settings.port}, .ours = std::move(ours), .maxSize = g_settings.maxSize, .send = g_settings.send, .receive = g_settings.receive}, comingFiles());
+}
+
+// The cars of others -----------------------------------------------------------------------------
+
+Guest* guestWith(int car)
+{
+    const auto found = std::ranges::find_if(g_guests, [&](const Guest& guest) { return std::ranges::find(guest.cars, car) != guest.cars.end(); });
+    return found != g_guests.end() ? &*found : nullptr;
+}
+
+double megabytes(std::uint64_t bytes) { return static_cast<double>(bytes) / 1048576; }
+
+/// What a car of others is called in what the player is told.
+const std::string& titleOf(const DrivenCar& car) { return !car.title.empty() ? car.title : car.name; }
+
+/// ... and the one of an add-on here, as the menus have it.
+std::string titleOf(const blur::Car& car, const AddOn& addOn)
+{
+    const std::string title = utf8(blur::titleOf(car));
+    return !title.empty() ? title : addOn.place.stem().string();
+}
+
+/// Which files the car needs, and in which order the game opens them. The rest of its add-on only comes when the game asks for it: the 3D models of the
+/// other cars in there, and sounds for whoever drives this one himself.
+Exchange::Wish wishFor(const Guest& guest, int number)
+{
+    const auto isModelOf = [](const LateFile& file, int car) {
+        const blur::Car* one = blur::findCar(car);
+        return one != nullptr && isKind(file.name, "models\\vehicles", ".model") && compareNoCase(std::filesystem::path(file.name).stem().string(), one->name) == 0;
+    };
+    const auto rank = [&](const LateFile& file) {
+        return isModelOf(file, number) ? 0 : isKind(file.name, "models\\vehicles", ".model") ? 1 : isKind(file.name, "models\\vehicles\\wheels", ".model") ? 2 : 3;
+    };
+    Exchange::Wish wish{.car = guest.hash, .folder = guest.folder, .files = {}, .others = {}};
+    for (const LateFile& file : guest.late) {
+        const bool isOfOther = !isModelOf(file, number) && std::ranges::any_of(guest.cars, [&](int other) { return isModelOf(file, other); });
+        (isOfOther || isKind(file.name, "audio", ".baf") ? wish.others : wish.files).push_back(file);
+    }
+    std::ranges::stable_sort(wish.files, {}, rank);
+    return wish;
+}
+
+/// Whether this PC still has to hear more about the car before it can show it.
+bool isOnItsWay(const DrivenCar& car)
+{
+    if (driverOf(car).empty() || !g_settings.receive || g_tried.contains(car.hash))
+        return false;
+    const Guest* guest = guestWith(car.car);
+    const bool isKnown = guest != nullptr ? guest->hash == car.hash : blur::findCar(car.car) != nullptr;
+    return !isKnown && (!car.isPacked || (car.size > 0 && car.total <= g_settings.maxSize));
+}
+
+/// The package of a car is here: the game hears of it.
+void receive(const DrivenCar& car, const std::string& driver, Visitor visitor, Guest* guest)
+{
+    g_tried.insert(car.hash);
+    if (guest != nullptr) {
+        info("LAN: {} has changed \"{}\" since it was here. You see its new 3D models, and the rest of it after the next start of Blur.", driver, car.name);
+        guest->hash = car.hash;
+        guest->late = std::move(visitor.late);
+        return;
+    }
+    Guest fresh{.folder = visitor.folder, .cars = {}, .hash = car.hash, .late = visitor.late};
+    if (!loadVisitor(std::move(visitor)))
+        return;
+    fresh.cars = addOns().back().cars;
+    if (const blur::Car* standIn = blur::findCar(car.standIn)) { // the same as on his PC
+        setStandIn(fresh.folder, standIn->name);
+        const std::scoped_lock lock(g_mutex);
+        g_standIns.try_emplace(car.car, StandIn{standIn->number, standIn->content});
+    }
+    findStandIns();
+    g_guests.push_back(std::move(fresh));
 }
 
 /// Brings the car of another player into the game, or asks his PC for it first.
 void bring(const DrivenCar& car)
 {
     const std::string driver = driverOf(car);
-    if (driver.empty() || blur::findCar(car.car) != nullptr || g_tried.contains(car.hash))
+    if (driver.empty())
         return;
-    if (car.size == 0 || car.size > g_settings.maxSize || !g_settings.receive) {
-        tell(std::format("{} drives \"{}\", which isn't here. You see another car", driver, car.name));
+    Guest* const guest = guestWith(car.car);
+    if (guest == nullptr && blur::findCar(car.car) != nullptr) // it is on this PC, too
+        return;
+    if (guest != nullptr && guest->hash == car.hash) {
+        if (g_exchange->isHere(wishFor(*guest, car.car)))
+            note(std::format("\"{}\" of {} is here", titleOf(car), driver));
         return;
     }
-    std::optional<Visitor> visitor = g_exchange->visitor(car);
-    if (!visitor) {
-        tell(std::format("{} drives \"{}\" ({:.1f} MB), it is on its way", driver, car.name, car.size / 1048576.0));
+    if (!car.isPacked || g_tried.contains(car.hash))
+        return;
+    if (!isOnItsWay(car)) {
+        note(std::format("{} drives \"{}\", which isn't here. You see another car", driver, titleOf(car)));
         return;
     }
-    g_tried.insert(car.hash);
-    if (loadVisitor(std::move(*visitor))) {
-        if (const blur::Car* standIn = blur::findCar(car.standIn)) { // the same as on his PC
-            const std::scoped_lock lock(g_mutex);
-            g_standIns.try_emplace(car.car, StandIn{standIn->number, standIn->content});
-        }
-        findStandIns();
-        tell(std::format("\"{}\" of {} is here", car.name, driver));
+    note(std::format("{} drives \"{}\" ({:.1f} MB), it is on its way", driver, titleOf(car), megabytes(car.total)));
+    if (std::optional<Visitor> visitor = g_exchange->visitor(car, guest != nullptr ? guest->folder : g_settings.cache / (car.name + "-" + shortText(car.hash))))
+        receive(car, driver, std::move(*visitor), guest);
+}
+
+/// The names of the add-on cars of others that one is going to see here.
+void nameCars()
+{
+    g_shown.clear();
+    for (const DrivenCar& car : g_exchange->theirs())
+        if (!driverOf(car).empty() && (blur::findCar(car.car) != nullptr || isOnItsWay(car)))
+            g_shown.insert_or_assign(car.player, Shown{car.standIn, utf16(titleOf(car))});
+}
+
+/// The big files of all of them that somebody drives now.
+void wishForFiles()
+{
+    std::vector<Exchange::Wish> wishes;
+    for (const DrivenCar& car : g_exchange->theirs())
+        if (const Guest* guest = guestWith(car.car); guest != nullptr && guest->hash == car.hash && !driverOf(car).empty())
+            wishes.push_back(wishFor(*guest, car.car));
+    g_exchange->wish(std::move(wishes));
+}
+
+/// A race begins. Somebody may have taken his car in the last moment. What the game has to know about it is small, so it waits for that a little; the big
+/// files can still come while it loads.
+void waitForCars()
+{
+    if (!g_exchange)
+        return;
+    constexpr ULONGLONG kLongest = 3000; // milliseconds
+    const ULONGLONG start = GetTickCount64();
+    bool isWaiting = true;
+    for (; isWaiting && GetTickCount64() - start < kLongest; Sleep(isWaiting ? 10 : 0)) {
+        const std::vector<DrivenCar> theirs = g_exchange->theirs();
+        std::ranges::for_each(theirs, bring);
+        isWaiting = std::ranges::any_of(theirs, isOnItsWay);
     }
+    wishForFiles();
+}
+
+/// Tells the player when somebody can't see his add-on car, and why.
+void tellAboutContact(const blur::Player& player, std::span<const Address> places, bool isOursAnAddOn)
+{
+    constexpr ULONGLONG kTimeToAnswer = 12'000; // milliseconds: his PC may be busy at first
+    const ULONGLONG met = g_met.try_emplace(numberOf(player.user), GetTickCount64()).first->second;
+    const Exchange::Contact contact = g_exchange->contactWith(places);
+    if (contact == Exchange::Contact::Good || GetTickCount64() - met < kTimeToAnswer)
+        return;
+    const std::string name = utf8(player.name());
+    if (contact == Exchange::Contact::OtherVersion)
+        warn(std::format("{} has another version of BlurAddOns. With the same one on both PCs you see each other's cars", name));
+    else if (isOursAnAddOn)
+        warn(std::format("{} sees another car in the place of yours: BlurAddOns isn't on that PC, or a firewall is in between (UDP port {})", name, g_settings.port));
+}
+
+// Every picture of the menus -----------------------------------------------------------------------
+
+/// How far this PC is. It is the slowest player here who counts, and that is one who loads.
+Exchange::Stage stageOf(int state)
+{
+    if (state == blur::Player::kInLobby || state == blur::Player::kReady)
+        return Exchange::Stage::Lobby;
+    return state == blur::Player::kInRace ? Exchange::Stage::Race : Exchange::Stage::Loading;
 }
 
 void frame()
@@ -289,13 +466,15 @@ void frame()
         if (g_exchange) {
             g_exchange.reset();
             g_told.clear();
+            g_met.clear();
+            g_shown.clear();
         }
         return;
     }
     static ULONGLONG s_next = 0;
     if (GetTickCount64() < s_next)
         return;
-    s_next = GetTickCount64() + 250;
+    s_next = GetTickCount64() + 100;
     if (g_noExchange)
         return;
     if (!g_exchange) {
@@ -306,28 +485,39 @@ void frame()
 
     std::vector<Address> others;
     std::vector<DrivenCar> ours;
-    bool inLobby = true;
+    std::vector<std::pair<const blur::Player*, std::vector<Address>>> players;
+    Exchange::Stage stage = Exchange::Stage::Lobby;
     const std::map<int, StandIn> known = standIns();
     forEachPlayer([&](const blur::Player& player) {
         if (player.state == blur::Player::kGone)
             return;
         if (!player.isHere()) {
+            std::vector<Address> places;
             for (const blur::NetAddress& place : player.local)
                 if (Address address{{place.ip[0], place.ip[1], place.ip[2], place.ip[3]}, g_settings.port}; address.ip != Address{}.ip)
-                    others.push_back(address);
+                    places.push_back(address);
+            others.insert(others.end(), places.begin(), places.end());
+            players.emplace_back(&player, std::move(places));
             return;
         }
-        inLobby = inLobby && (player.state == blur::Player::kInLobby || player.state == blur::Player::kReady);
+        if (const Exchange::Stage his = stageOf(player.state); stage == Exchange::Stage::Lobby || his == Exchange::Stage::Loading)
+            stage = his;
         const auto standIn = known.find(player.choice.car);
-        if (standIn == known.end())
-            return;
-        const auto addOn = std::ranges::find_if(addOns(), [&](const AddOn& one) { return std::ranges::find(one.cars, player.choice.car) != one.cars.end(); });
-        ours.push_back({.player = player.number, .user = numberOf(player.user), .car = player.choice.car, .standIn = standIn->second.car, .name = addOn->name});
+        const auto addOn = std::ranges::find_if(addOns(), [&](const AddOn& one) { return !one.received && std::ranges::find(one.cars, player.choice.car) != one.cars.end(); });
+        const blur::Car* const car = blur::findCar(player.choice.car);
+        if (standIn != known.end() && addOn != addOns().end() && car != nullptr)
+            ours.push_back({.player = player.number, .user = numberOf(player.user), .car = car->number, .standIn = standIn->second.car, .name = addOn->name, .title = titleOf(*car, *addOn)});
     });
-    g_exchange->update(std::move(others), std::move(ours), !inLobby);
-    if (inLobby)
+    const bool isOursAnAddOn = !ours.empty();
+    g_exchange->update(std::move(others), std::move(ours), stage);
+    if (stage == Exchange::Stage::Lobby) {
         for (const DrivenCar& car : g_exchange->theirs())
             bring(car);
+        nameCars();
+        for (const auto& [player, places] : players)
+            tellAboutContact(*player, places, isOursAnAddOn);
+    }
+    wishForFiles();
 }
 
 } // namespace
@@ -336,8 +526,8 @@ bool startLan(const Settings& settings)
 {
     g_settings = settings;
     learnPatience();
-    return hook(blur::address::kWriteMessage, &onWriteMessage, g_writeMessage) && hook(blur::address::kFillGrid, &onFillGrid, g_fillGrid)
-        && hook(blur::address::kCountForCar, &onCountForCar, g_countForCar);
+    return hookFiles(settings.archive, settings.cache / "stand-ins") && hook(blur::address::kWriteMessage, &onWriteMessage, g_writeMessage) && hook(blur::address::kFillGrid, &onFillGrid, g_fillGrid)
+        && hook(blur::address::kCountForCar, &onCountForCar, g_countForCar) && hook(blur::address::kLobbyText, &onLobbyText, g_lobbyText);
 }
 
 void updateLan()

@@ -10,6 +10,7 @@
 #include "Source.hpp"
 #include "Text.hpp"
 #include "game/Addresses.hpp"
+#include "game/Network.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -396,6 +397,10 @@ void prepareSounds(int firstWiring, int firstSound, Database& database)
 std::vector<AddOn> g_addOns;
 std::mutex g_addOnsMutex; ///< for whoever adds one, and for fileOf()
 
+std::shared_ptr<const FileTree> g_tree; ///< see fileTree(). Null: it has to be made anew
+std::vector<Base> g_bases;
+std::mutex g_treeMutex; ///< for these two. Whoever needs g_addOnsMutex as well takes that one first
+
 /// What is in a text file of the add-on. Nothing when it isn't there.
 std::string textIn(Source& source, std::string_view file)
 {
@@ -416,6 +421,23 @@ std::vector<std::string> foldersOf(const std::vector<std::string>& files)
 /// Folders in an add-on that are for other plugins: BlurTriggers, BlurCef and BlurScriptHook. The game has no use for them.
 constexpr std::string_view kOfOthers[] = {"animations", "trigger sounds", "BlurCef", "lua"};
 
+/// Says what it puts into the folders that all share (FileTree.hpp).
+void tellShared(const AddOn& addOn, const std::vector<std::string>& files)
+{
+    constexpr std::pair<std::string_view, std::string_view> kShared[] = {{"lua", ".lua"}, {"animations", ".cycle"}, {"audio", ".wav"}, {"BlurCef", ".html"}};
+    std::string all;
+    for (const auto& [kind, ending] : kShared) {
+        const auto count = std::ranges::count_if(files, [&](const std::string& file) {
+            return file.size() > kind.size() && file[kind.size()] == '\\' && compareNoCase(std::string_view(file).substr(0, kind.size()), kind) == 0
+                && compareNoCase(std::filesystem::path(file).extension().string(), ending) == 0;
+        });
+        if (count > 0)
+            all += std::format("{}{} in {}", all.empty() ? "" : ", ", count, kind);
+    }
+    if (!all.empty())
+        info("Add-on {}: shares {}, as {}.", addOn.name, all, !addOn.id.empty() ? addOn.id : Mount::usualName(addOn.place));
+}
+
 /// Brings an add-on into the game. `packs` are the data packs of a car from another player, which has none among its files.
 /// Throws when nothing of it can be used; smaller problems only go to the log.
 void load(const std::filesystem::path& place, std::vector<DataPack> packs, bool received)
@@ -427,6 +449,7 @@ void load(const std::filesystem::path& place, std::vector<DataPack> packs, bool 
     const std::string own = textIn(source, "BlurAddOns.ini");
     const std::string& ini = own.empty() ? old : own;
     const std::string camera = textIn(source, "BlurAdvancedCamera.ini");
+    addOn.id = iniValue(ini, "Id");
     addOn.standIn = iniValue(ini, "StandIn");
     addOn.shared = iniValue(ini, "Share") != "0";
 
@@ -459,7 +482,8 @@ void load(const std::filesystem::path& place, std::vector<DataPack> packs, bool 
     for (const std::string& file : source.files())
         attempt(addOn.name, [&] { rememberFile(addOn, source, file); });
 
-    const bool hasSounds = std::ranges::any_of(folders, [](const std::string& folder) { return compareNoCase(folder, "audio") == 0; });
+    // (Without data there is nothing in it that the game would play: only sounds for other plugins.)
+    const bool hasSounds = !packs.empty() && std::ranges::any_of(folders, [](const std::string& folder) { return compareNoCase(folder, "audio") == 0; });
     if (hasSounds)
         callGame("getting ready for its sounds", [] { reinterpret_cast<bool(__cdecl*)()>(blur::address::kMakeSoundList)(); });
     const int cars = carCount();
@@ -481,8 +505,12 @@ void load(const std::filesystem::path& place, std::vector<DataPack> packs, bool 
             attempt(addOn.name, [&] { prepareSounds(wirings, sounds, database); });
         callGame("sorting the makers", [] { reinterpret_cast<void(__thiscall*)(std::uintptr_t)>(blur::address::kSortMakers)(blur::address::kMakers); });
     }
+    if (!received)
+        tellShared(addOn, source.files());
     const std::lock_guard lock(g_addOnsMutex);
     g_addOns.push_back(std::move(addOn));
+    const std::lock_guard tree(g_treeMutex);
+    g_tree = nullptr;
 }
 
 } // namespace
@@ -496,6 +524,56 @@ static std::optional<std::filesystem::path> placeOf(int car, bool isPartOfCar)
     const std::lock_guard lock(g_addOnsMutex);
     const auto found = std::ranges::find_if(g_addOns, [&](const AddOn& addOn) { return std::ranges::find(addOn.cars, car) != addOn.cars.end(); });
     return found != g_addOns.end() && (!found->received || isPartOfCar) ? std::optional(found->place) : std::nullopt;
+}
+
+std::shared_ptr<const FileTree> fileTree()
+{
+    if (blur::isOnline()) {
+        static const auto s_closed = std::make_shared<const FileTree>(std::vector<Mount>(), std::vector<Base>());
+        return s_closed;
+    }
+    const std::lock_guard addOns(g_addOnsMutex);
+    const std::lock_guard lock(g_treeMutex);
+    if (g_tree == nullptr) {
+        std::vector<Candidate> candidates;
+        for (const AddOn& addOn : g_addOns)
+            if (!addOn.received)
+                candidates.push_back({addOn.name, addOn.place, addOn.id});
+        g_tree = std::make_shared<const FileTree>(mounted(candidates), g_bases);
+    }
+    return g_tree;
+}
+
+void tellWhenOnline()
+{
+    static bool s_wasOnline = false;
+    const bool isOnline = blur::isOnline();
+    if (std::exchange(s_wasOnline, isOnline) == isOnline)
+        return;
+    info("{}", isOnline ? "Online session: the shared folders are closed. Each car has its own files, and nothing of another add-on."
+                        : "The online session is over: the shared folders are open again.");
+}
+
+void mountFolder(std::string_view where, const std::filesystem::path& folder)
+{
+    const std::lock_guard lock(g_treeMutex);
+    std::erase_if(g_bases, [&](const Base& base) { return compareNoCase(base.where, where) == 0; }); // the newest one counts
+    g_bases.push_back({std::string(where), folder});
+    g_tree = nullptr;
+}
+
+std::string nameInTree(int car)
+{
+    const std::optional<std::filesystem::path> place = placeOf(car, false);
+    return place ? fileTree()->nameOf(*place) : std::string();
+}
+
+std::optional<std::vector<int>> carsOf(std::string_view name)
+{
+    const std::shared_ptr<const FileTree> tree = fileTree();
+    const std::lock_guard lock(g_addOnsMutex);
+    const auto found = std::ranges::find_if(g_addOns, [&](const AddOn& addOn) { return !addOn.received && compareNoCase(tree->nameOf(addOn.place), name) == 0; });
+    return !name.empty() && found != g_addOns.end() ? std::optional(found->cars) : std::nullopt;
 }
 
 std::optional<std::vector<char>> fileOf(int car, std::string_view file)

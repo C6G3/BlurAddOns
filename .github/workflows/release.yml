@@ -50,7 +50,7 @@ jobs:
           Copy-Item docs\addons.txt "dist\addons\Put cars in here.txt"
           Copy-Item README.md dist\addons\README.md
           Copy-Item LICENSE dist\addons\LICENSE.txt
-          Copy-Item third_party\ultimate-asi-loader\LICENSE.txt "dist\addons\LICENSE of dinput8.dll.txt"
+          Copy-Item third_party\ultimate-asi-loader\LICENSE.txt "dist\addons\LICENSE of winmm.dll.txt"
           Compress-Archive -Path dist\* -DestinationPath $zip
           "ZIP=$zip" | Add-Content $env:GITHUB_ENV
 

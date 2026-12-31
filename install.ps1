@@ -3,7 +3,7 @@
 #   .\install.ps1 -Game "[game folder]"             the folder where Blur.exe is
 #   .\install.ps1 -Game "[game folder]" -Remove     takes it out; the folder with your cars stays
 #
-# Next to Blur.exe, only the folders "scripts" and "addons" (for the cars) are touched, and dinput8.dll when there is none
+# Next to Blur.exe, only the folders "scripts" and "addons" (for the cars) are touched, and winmm.dll when there is none
 # that works. Your settings stay as they are.
 
 param(
@@ -58,21 +58,13 @@ New-Item $scripts, $cars -ItemType Directory -Force | Out-Null
 Copy-Item (Join-Path $source "BlurAddOns.asi") $scripts -Force
 Write-Host "copied   $(Join-Path $scripts 'BlurAddOns.asi')"
 
-$loader = Join-Path $Game "dinput8.dll" # what loads plugins into the game. A 64-bit one can't
+$loader = Join-Path $Game "winmm.dll" # what loads plugins into the game. A 64-bit one can't
 if ((Test-Path $loader) -and (Get-Bits $loader) -eq 32) {
     Write-Host "kept     $loader"
 }
 else {
-    Copy-Item (Join-Path $PSScriptRoot "dist\dinput8.dll") $loader -Force
+    Copy-Item (Join-Path $PSScriptRoot "dist\winmm.dll") $loader -Force
     Write-Host "copied   $loader"
 }
 
-$settings = Join-Path $scripts "BlurAddOns.ini"
-if (Test-Path $settings) {
-    Write-Host "kept     $settings"
-}
-else {
-    Copy-Item (Join-Path $source "BlurAddOns.ini") $settings
-    Write-Host "copied   $settings"
-}
 Write-Host "`nPut cars into $cars and start Blur. scripts\BlurAddOns.log says what came along."
