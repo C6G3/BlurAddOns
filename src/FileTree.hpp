@@ -3,10 +3,10 @@
 // of file it is comes first, then the add-on:
 //
 //     lua\roof.lua                     the player's own one, out of scripts\BlurScriptHook
-//     lua\chiron\roof.lua              lua\roof.lua in the add-on chiron, which can be a folder or chiron.pak
-//     animations\chiron\roof.cycle     animations\roof.cycle in there
+//     lua\roadster\roof.lua            lua\roof.lua in the add-on roadster, which can be a folder or roadster.pak
+//     animations\roadster\roof.cycle   animations\roof.cycle in there
 //     audio\doors\metal\open.wav       audio\metal\open.wav in the add-on doors, which has nothing but sounds
-//     addons\chiron\chiron.bin         every other file, too: below "addons" each add-on is as it is, with all its folders
+//     addons\roadster\roadster.bin     every other file, too: below "addons" each add-on is as it is, with all its folders
 //
 // So two files of the same name are never in each other's way, and an add-on can use what another one has. What doesn't belong to an add-on is the
 // base: folders on the disk that a plugin has mounted (BlurFilesMount in Plugin.cpp).
@@ -52,7 +52,7 @@ private:
 
 /// Something that wants to be in the tree.
 struct Candidate {
-    std::string label; ///< for the log: "chiron.pak"
+    std::string label; ///< for the log: "roadster.pak"
     std::filesystem::path place;
     std::string id;    ///< the name it wants; empty: that of its folder or file
 };
@@ -73,12 +73,12 @@ public:
     /// Of two add-ons with the same name, the first one gets it.
     FileTree(std::vector<Mount> mounts, std::vector<Base> bases);
 
-    /// The place in the tree that `name` means to somebody who looks for a file of this kind. `own` is who asks: a file, "lua\chiron\doors\left.lua", or
-    /// an add-on, "chiron". Empty: nobody. It is looked for in
+    /// The place in the tree that `name` means to somebody who looks for a file of this kind. `own` is who asks: a file, "lua\roadster\doors\left.lua", or
+    /// an add-on, "roadster". Empty: nobody. It is looked for in
     ///   1. the folder of the file that asks: what lies beside it
     ///   2. its add-on: "roof.lua" in the folder of that kind, or else as it is called from the add-on's folder: "lua/roof.lua"
-    ///   3. the folder of that kind: "roof.lua" is the one of the base, and "chiron/roof.lua" the one of chiron
-    ///   4. the whole tree, where "addons" in front can be left out: "lua/chiron/roof.lua", "chiron/chiron.bin", "chiron/lua/roof.lua"
+    ///   3. the folder of that kind: "roof.lua" is the one of the base, and "roadster/roof.lua" the one of roadster
+    ///   4. the whole tree, where "addons" in front can be left out: "lua/roadster/roof.lua", "roadster/roadster.bin", "roadster/lua/roof.lua"
     /// With a / in front of it only 3 and 4 count: "/lua/roof.lua" is the one of the base, whatever the own add-on has. The kind can be empty, too.
     /// Upper and lower case are the same, / and \ too. A file has one place only, however it was asked for.
     [[nodiscard]] std::optional<std::string> find(std::string_view own, std::string_view kind, std::string_view name) const;
@@ -88,7 +88,7 @@ public:
     [[nodiscard]] std::optional<std::vector<char>> read(std::string_view place) const;
     [[nodiscard]] std::optional<std::uint64_t> size(std::string_view place) const;
 
-    /// The places of all files in this folder and the folders in it: "animations", "animations\chiron", or "addons\chiron" for all that is in an
+    /// The places of all files in this folder and the folders in it: "animations", "animations\roadster", or "addons\roadster" for all that is in an
     /// add-on; "addons" in front can be left out. The base comes first, then the add-ons by their names. Empty: all there are. What is switched off
     /// with a _ in front of its name isn't among them.
     [[nodiscard]] std::vector<std::string> list(std::string_view folder) const;

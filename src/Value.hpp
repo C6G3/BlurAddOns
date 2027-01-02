@@ -2,6 +2,8 @@
 // A value that every language here knows: nothing, true or false, a number, a text, a list, or a table with names. Between the languages it goes as
 // JSON, RFC 8259.
 
+#include "SettingsTree.hpp"
+
 #include <optional>
 #include <string>
 #include <string_view>
@@ -44,6 +46,8 @@ public:
     std::string json() const;
     /// Nothing when it is no JSON, or nested too deep.
     static std::optional<Value> fromJson(std::string_view json);
+    /// The same of what has been read already.
+    static Value from(const settings::Node& node);
 
     friend bool operator==(const Value&, const Value&) = default;
 

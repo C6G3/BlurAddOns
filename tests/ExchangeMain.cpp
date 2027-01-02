@@ -81,7 +81,7 @@ std::string content(const fs::path& file)
 }
 
 /// What it takes to see and hear the car. (Its data goes along, too, but only the game has data to test that with.)
-constexpr const char* kNeeded[] = {"models/vehicles/test.model", "models/vehicles/wheels/test.model", "audio/test_ai.baf", "audio/test.wbl", "audio/dat/test_engine.dat",
+constexpr const char* kNeeded[] = {"BlurAddOns.json", "models/vehicles/test.model", "models/vehicles/wheels/test.model", "audio/test_ai.baf", "audio/test.wbl", "audio/dat/test_engine.dat",
                                    "audio/roof motor.wav", "animations/roof.cycle"};
 constexpr const char* kModel1 = "models/vehicles/test.model";
 constexpr const char* kForDriver = "audio/test.baf"; ///< only whoever drives the car himself hears this one
@@ -188,7 +188,7 @@ void tryHarm(const fs::path& place)
     for (const char* name : {"..\\evil.model", "..\\..\\evil.model", "C:\\evil.model", "C:evil.model", "\\evil.model", "/evil.model", "\\\\pc\\share\\evil.model", "models\\vehicles\\..\\..\\..\\evil.model",
                              "models/vehicles/evil.model", "evil.exe", "evil.asi", "evil.dll", "evil.lua", "models\\vehicles\\evil.exe", "models\\vehicles\\evil.model.exe", "models\\vehicles\\evil.model:stream.model",
                              "models\\vehicles\\nul.model", "models\\vehicles\\COM1.model", "models\\vehicles\\_evil.model", "models\\vehicles\\.model", "", "models\\vehicles\\ .model",
-                             "models\\vehicles\\evil.model ", "models\\vehicles\\evil.model.", "models\\levels\\evil.model", "ui\\data\\evil.bpr", "loc\\evil.loc", "BlurAddOns.ini", "gamedata\\xt\\amax.bin", "scripts\\evil.lua"})
+                             "models\\vehicles\\evil.model ", "models\\vehicles\\evil.model.", "models\\levels\\evil.model", "ui\\data\\evil.bpr", "loc\\evil.loc", "BlurTriggers.json", "BlurAddOns.json.exe", "lua\\BlurAddOns.json", "..\\BlurAddOns.json", "gamedata\\xt\\amax.bin", "scripts\\evil.lua"})
         check(refusesFile(name, model), std::format("  \"{}\" is refused", name));
     check(refusesFile(std::string("models\\vehicles\\evil\0.model", 27), model), "  a name with a zero in it is refused");
 
@@ -199,6 +199,9 @@ void tryHarm(const fs::path& place)
               std::format("  a program, an archive, a script or another kind of file that is called \"{}\" is refused", name));
     check(!refusesFile("audio\\door.wav", file(kWave, 90000)) && !refusesFile("animations\\roof.cycle", file(kClip, 1400)), "  the sound of a door and the clip of a roof are taken");
     check(refusesFile("audio\\song.wav", file(kWave, 9000000)) && refusesFile("animations\\film.cycle", file(kClip, 5000000)) && refusesFile("audio\\showroom.wav", file(kWave, 90000)), "  long ones aren't, and nobody needs that for the showroom");
+    const std::string settings = R"({ "lights": { "underglow": { "colour": "00A8FF" } } })";
+    check(!refusesFile("BlurAddOns.json", settings) && fs::exists(folder / "BlurAddOns.json") && refusesFile("BlurTriggers.json", settings), "  what its lamps do is taken, and no other settings");
+    check(refusesFile("BlurAddOns.json", program) && refusesFile("BlurAddOns.json", settings + std::string(200'000, ' ')), "  but no program that is called like that, and nothing endless");
     check(refusesFile("models\\vehicles\\evil.model", model.substr(0, 60)), "  a model that is cut off is refused");
     check(refusesFile("evil.bin", file(std::string_view("KSLF\2\0\0\0", 8), 5000)), "  data that isn't made like the game's is refused");
     check(!fs::exists(place / "harm/evil.model") && !fs::exists(place / "evil.model") && !fs::exists("C:\\evil.model"), "  and nothing has landed elsewhere");
@@ -242,7 +245,7 @@ void sendNonsense(const Address& to)
         if (i % 2 == 0 && packet.size() >= 16) {
             const std::uint32_t magic = 0x58434142;
             std::memcpy(packet.data(), &magic, 4);
-            packet[4] = 3;
+            packet[4] = 4;
             packet[5] = static_cast<char>(1 + random() % 4);
         }
         sendto(out, packet.data(), static_cast<int>(packet.size()), 0, reinterpret_cast<const sockaddr*>(&place), sizeof(place));
@@ -284,14 +287,14 @@ void run(const fs::path& place)
     write(addOn / "audio/dat/test_engine.dat", file("JBOA", 9000));
     write(addOn / "audio/roof motor.wav", file(kWave, 90000));
     write(addOn / "animations/roof.cycle", file(kClip, 1400));
+    write(addOn / "BlurAddOns.json", "{ \"addon\": { \"stand_in\": \"Audi_TT_Stock\" } }");
     // All of this stays at home:
     write(addOn / "audio/showroom.wav", file(kWave, 700000));
     write(addOn / "audio/a whole song.wav", file(kWave, 9000000));
     write(addOn / "animations/no clip.cycle", file("MZ", 5000));
     write(addOn / "lua/roof.lua", "function roof() end");
-    write(addOn / "BlurTriggers.ini", "[Trigger Roof]");
+    write(addOn / "BlurTriggers.json", "{}");
     write(addOn / "loc/test.loc", file("OLTX", 400));
-    write(addOn / "BlurAddOns.ini", "StandIn=Audi_TT_Stock");
     write(addOn / "ui/data/test.bpr", file("2RZB", 500000));
     write(addOn / "gamedata/xt/amax.bin", file("KSLF", 1000));
     write(addOn / "readme.txt", "hello");

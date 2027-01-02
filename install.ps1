@@ -34,7 +34,7 @@ $scripts = Join-Path $Game "scripts"
 $cars = Join-Path $Game "addons"
 
 if ($Remove) {
-    foreach ($name in "BlurAddOns.asi", "BlurAddOns.ini", "BlurAddOns.log") {
+    foreach ($name in "BlurAddOns.asi", "BlurAddOns.json", "BlurAddOns.log") {
         $file = Join-Path $scripts $name
         if (Test-Path $file) {
             Remove-Item $file

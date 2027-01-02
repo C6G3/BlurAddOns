@@ -14,7 +14,7 @@ namespace addon {
 class PakFile {
 public:
     struct Entry {
-        std::string path; ///< models\vehicles\chiron.model
+        std::string path; ///< models\vehicles\roadster.model
         std::uint64_t place;
         std::uint32_t size;
         std::uint32_t packedSize;

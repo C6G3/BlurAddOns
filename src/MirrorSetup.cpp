@@ -1,38 +1,34 @@
 #include "MirrorSetup.hpp"
 
-#include "Sections.hpp"
-#include "Text.hpp"
-
 #include <algorithm>
+#include <array>
 #include <cmath>
-#include <format>
 #include <numbers>
-#include <stdexcept>
 #include <utility>
 
 namespace addon {
 namespace {
 
-constexpr float kMostAside = 70;     // degrees
-constexpr float kLeast = 1, kMost = 90;
-
-void set(MirrorSetup& mirror, std::string_view key, std::string_view value)
+MirrorSetup mirrorIn(settings::Group& group, const std::string& name)
 {
-    if (compareNoCase(key, "Texture") == 0) {
-        mirror.texture = value;
-    } else if (compareNoCase(key, "Look") == 0) {
-        const auto [right, up] = numbersIn<2>(value, -kMostAside, kMostAside);
-        mirror.right = right;
-        mirror.up = up;
-    } else if (compareNoCase(key, "See") == 0) {
-        const auto [wide, high] = numbersIn<2>(value, kLeast, kMost);
-        mirror.wide = wide;
-        mirror.high = high;
-    } else if (compareNoCase(key, "Brightness") == 0) {
-        mirror.brightness = numberIn(value, 0, 10);
-    } else {
-        throw std::runtime_error("it should be Texture, Look, See or Brightness");
-    }
+    constexpr float kMostAside = 70; // degrees
+    constexpr float kLeast = 1, kMost = 90;
+    using Two = std::array<float, 2>;
+    MirrorSetup mirror{.name = name};
+    group.read("texture", mirror.texture);
+    group.with("look", [&](const settings::Node& node) {
+        const Two look = settings::numbersIn<2>(node, -kMostAside, kMostAside);
+        mirror.right = look[0];
+        mirror.up = look[1];
+    });
+    group.with("see", [&](const settings::Node& node) {
+        const Two see = settings::numbersIn<2>(node, kLeast, kMost);
+        mirror.wide = see[0];
+        mirror.high = see[1];
+    });
+    group.read("brightness", mirror.brightness, 0, 10);
+    group.finish();
+    return mirror;
 }
 
 float slope(float degrees) { return std::tan(std::clamp(degrees, -80.0f, 80.0f) * std::numbers::pi_v<float> / 180); }
@@ -48,20 +44,13 @@ std::pair<float, float> movedInside(float first, float last)
 
 } // namespace
 
-std::vector<MirrorSetup> mirrorsIn(std::string_view ini, const std::function<void(const std::string&)>& complain)
+std::vector<MirrorSetup> mirrorsIn(settings::Group all)
 {
     std::vector<MirrorSetup> mirrors;
-    for (const Section& section : sectionsOf(ini, "mirror")) {
-        MirrorSetup mirror{.name = section.name};
-        for (const auto& [key, value] : section.lines) {
-            try {
-                set(mirror, key, value);
-            } catch (const std::exception& error) {
-                complain(std::format("[Mirror {}] {}={}: {}", section.name, key, value, error.what()));
-            }
-        }
+    for (auto& [name, group] : all.groups()) {
+        MirrorSetup mirror = mirrorIn(group, name);
         if (mirror.texture.empty())
-            complain(std::format("[Mirror {}] doesn't say which Texture= it is", section.name));
+            group.complain("it doesn't say which \"texture\" it is");
         else
             mirrors.push_back(std::move(mirror));
     }

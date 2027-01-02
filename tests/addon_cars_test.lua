@@ -131,7 +131,7 @@ for visit = 1, 2 do -- the second time the game has loaded its scripts again
     check(cars[CHIRON] and cars[VIPER] and not cars[FOCUS] and times == 1 and count == 2, "an event of class A, visit " .. visit)
 end
 local cars, times = garage(new_game(false), "D")
-check(not cars[CHIRON] and times == 0, "AnyEvent=0 keeps the class of an event")
+check(not cars[CHIRON] and times == 0, "without any_event the class of an event counts")
 
 local lan = game.Multiplayer.GetGarage(true)
 check(lan.cars[CHIRON] and lan.rank[CHIRON] == 1 and lan.garage[CHIRON] and lan.rank[VIPER] == 9 and not lan.garage[VIPER], "the garage of a LAN game")

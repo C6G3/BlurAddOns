@@ -36,7 +36,8 @@ void __cdecl onReadTexture(void* stream, blur::Texture* texture)
     g_readTexture(stream, texture);
     if (texture->picture != nullptr)
         for (std::size_t i = 0; i < g_count; ++i)
-            g_watchers[i].onRead(*texture);
+            if (g_watchers[i].onRead != nullptr)
+                g_watchers[i].onRead(*texture);
 }
 
 void setGlow(IDirect3DDevice9& graphics, float brightness)
@@ -50,7 +51,7 @@ HRESULT WINAPI onSetTexture(IDirect3DDevice9* graphics, DWORD stage, IDirect3DBa
     Instead instead;
     if (texture != nullptr) {
         for (std::size_t i = 0; i < g_count; ++i) {
-            if (!g_watchers[i].find(texture, instead))
+            if (g_watchers[i].find == nullptr || !g_watchers[i].find(texture, instead))
                 continue;
             const HRESULT result = g_setTexture(graphics, stage, instead.picture);
             setGlow(*graphics, instead.brightness / kGlow);
@@ -107,7 +108,7 @@ bool stepIntoDevice(IDirect3DDevice9& graphics)
                          && hook(reinterpret_cast<std::uintptr_t>(functions[kSetTexture]), &onSetTexture, g_setTexture)
                          && hook(reinterpret_cast<std::uintptr_t>(functions[kSetPixelShader]), &onSetPixelShader, g_setPixelShader);
         if (!worked)
-            warning("The plugin can't step into the game's device. Mirrors and lamps of the cars keep the picture of the 3D model.");
+            warning("The plugin can't step into the game's device. The mirrors of the cars keep the picture of the 3D model, and lamps in a cabin shine on nothing.");
         return worked;
     }();
     return isIn;

@@ -53,6 +53,7 @@ The test programs load the code of your `Blur.exe`, and call the functions that 
 | --- | --- |
 | `src` | the plugin |
 | `sdk/BlurFiles.hpp` | the shared files for other plugins. See [Shared files](SHARED-FILES.md#for-your-own-plugin-c). |
+| `sdk/BlurElectrics.hpp` | the shared values for other plugins. See [Shared values](SHARED-VALUES.md#example-6-your-own-plugin-in-c). |
 | `tools` | programs that make files for a car |
 | `tests` | the test programs |
 | `third_party` | [MinHook](https://github.com/TsudaKageyu/minhook), and the license of the ASI loader |
@@ -64,12 +65,23 @@ These are the most important files in `src`:
 | `AddOns` | Puts the cars into the game. |
 | `Menus`, `lua/addon_cars.lua` | Put the cars into the menus of the game. |
 | `Pictures`, `Silhouettes` | Give the menus a picture and a silhouette of each new car. |
-| `Showroom`, `Rev` | Play the engine sound of a new car in the showroom. |
+| `Showroom` | Plays the engine sound of a new car in the showroom. |
 | `FileTree` | Contains the tree of shared files. |
 | `Lan`, `Exchange` | Send the cars from PC to PC in a local network. |
 | `CarFiles`, `DataPack` | Examine all data that comes from a different PC. |
 | `LobbyCar` | Keeps the add-on car of the player after a race. |
 | `Loading` | Corrects three faults of the game. Two of them stop it on the loading screen. One shows a race with a black picture. |
+| `BlurAddOns.json` | The settings of the player. The build puts them into the plugin. |
+| `SettingsTree.hpp` | Reads `.json` files, and tells the user which line has an error. This file is the same in all five plugins. If you change it, copy it into the others. |
+| `Settings`, `OwnSettings` | Read the `BlurAddOns.json` of the player, and of an add-on. |
+| `CarLightSetup`, `CarLights` | Know which lamps are on: indicators, beams, underglow and siren. |
+| `LampLook`, `Shine` | Look at the color of a lamp, and calculate its flare and its cookie. |
+| `LampFlares`, `Glow`, `RoadLights` | Make them: flares of the game, the soft glow, and the light on the road. |
+| `Controls`, `Keys` | The keys for the lights, the horn and the siren. |
+| `Horns`, `GameSiren`, `SoundBank`, `WavSounds.hpp` | Play the horn, the siren and the clicks. `SoundBank` reads the sirens of the game. |
+| `Driver` | Moves the hands of the driver to the gear lever, or the fingers to the paddles. |
+| `Electrics`, `Value` | Contain the table `electrics.values`. |
+| `LightTalk`, `NetTalk` | Tell the other PCs in a local network which lamps are on. |
 | `Mirrors`, `Lights` | Operate the mirrors of an add-on car, and the lights in its cabin. |
 | `Device`, `ShaderPatch` | Change what the game sends to the graphics card. `ShaderPatch` adds the lights to the pixel shaders of the car and its driver. |
 | `Lamps` | Corrects a fault of the game with lamps that have damage. |
@@ -82,8 +94,10 @@ These are the most important files in `src`:
 | Functions | For |
 | --- | --- |
 | `BlurFiles…` | The shared files. Use them through [`sdk/BlurFiles.hpp`](../sdk/BlurFiles.hpp). |
-| `BlurAddOnsRead`, `BlurAddOnsList` | The files of the add-on of one car. BlurTriggers uses them to read `BlurTriggers.ini`. |
+| `BlurElectrics…` | The shared values. Use them through [`sdk/BlurElectrics.hpp`](../sdk/BlurElectrics.hpp). |
+| `BlurAddOnsRead`, `BlurAddOnsList` | The files of the add-on of one car. BlurTriggers uses them to read `BlurTriggers.json`. |
 | `BlurAddOnsLight` | The lights in the cabin of an add-on car. BlurScriptHook uses it for `car.light`. |
+| `BlurAddOnsSwitch` | The indicators, the other lamps, the underglow, the horn and the siren of the car of the player. |
 | `BlurAddOnsPart` | The number of a part that only an add-on car has. |
 
 ## Make a release
@@ -91,7 +105,7 @@ These are the most important files in `src`:
 1. Write the new version into `CMakeLists.txt`.
 2. Write the changes into `docs/releases/v<version>.md`. GitHub shows this text on the page of the release.
 3. Commit the files, and push them to `main`.
-4. Push a tag with the name of the version, for example `v0.17.0`.
+4. Push a tag with the name of the version, for example `v0.18.0`.
 
 `.github/workflows/release.yml` then makes the `.zip` file and the release.
 

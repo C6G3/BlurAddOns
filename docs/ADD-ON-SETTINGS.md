@@ -1,130 +1,145 @@
 # The settings of an add-on
 
-An add-on can contain the file `BlurAddOns.ini`. It has the settings of this add-on for the plugin BlurAddOns. This guide describes all lines that you
+An add-on can contain the file `BlurAddOns.json`. It has the settings of this add-on for the plugin BlurAddOns. This guide describes all names that you
 can use in it.
 
-The file `[game folder]\scripts\BlurAddOns.ini` has the same name, but it contains the settings of the player.
+The file `[game folder]\scripts\BlurAddOns.json` has the same name, but it contains the settings of the player.
 
+- [How to write the file](#how-to-write-the-file)
 - [Name and local network](#name-and-local-network)
+- [Lamps, indicators, underglow, horn and siren](#lamps-indicators-underglow-horn-and-siren)
+- [Lamps in the cabin](#lamps-in-the-cabin)
 - [Mirrors](#mirrors)
-- [Lights in the cabin](#lights-in-the-cabin)
-- [Indicators, underglow, horn and siren](#indicators-underglow-horn-and-siren)
+- [How the driver changes the gear](#how-the-driver-changes-the-gear)
 - [First values for scripts and pages](#first-values-for-scripts-and-pages)
 - [Parts with new names](#parts-with-new-names)
 - [For your own plugin (C++)](#for-your-own-plugin-c)
 
-You can change the file with a text editor. The plugin ignores all lines with `;` at their start. Use them for your notes.
+26Viewer makes this file for each new add-on. The top of the file describes each name in one line.
 
-The plugin reads all parts with `[ ]` again when you save the file. Thus you can change them while you are in the car. For the lines above the first `[ ]`,
-start the game again.
+## How to write the file
+
+The file is a text file in the JSON format. Open it with a text editor. This is a full file with two settings:
+
+```json
+{
+    // This line is a comment.
+    "addon": { "id": "my_car", "share": true },
+    "horn": { "sound": "my horn.wav", "volume": 0.7 }
+}
+```
+
+| Item | Rule |
+| --- | --- |
+| `{ }` | A group. It contains names with their values. Put a comma between them. A comma after the last one is permitted. |
+| `"addon":` | A name, in quotation marks, and then `:`. Capital letters, spaces and `_` are not important: `"stand_in"` and `"Stand In"` are the same name. |
+| `"my horn.wav"` | A text, in quotation marks. |
+| `0.7`, `true`, `false` | A number, and the words for yes and no. They have no quotation marks. |
+| `[-15, 0]` | A list, with a comma between its items. |
+| `// …` | A comment. The plugin ignores it. |
+
+- **You can change the file while you are in the car.** The plugin reads it again when you save it. Only for the group `addon`, start the game again.
+- **If there is an error,** `[game folder]\scripts\BlurAddOns.log` shows the number of the line and the names that are possible there. The plugin then uses the usual
+  value for this name. If a `}` or a quotation mark is missing, the plugin cannot read the file, and ignores all of it.
 
 ## Name and local network
 
-These lines are at the top of the file, before the first `[ ]`:
-
-```ini
-Id=my_car
-Share=1
-StandIn=Dodge_ViperACR_Stock
+```json
+"addon": { "id": "my_car", "share": true, "stand_in": "Dodge_ViperACR_Stock" }
 ```
 
-| Line | Function | If the line is not there |
+| Name | Function | If it is not there |
 | --- | --- | --- |
-| `Id=` | The permanent name of the add-on. Other add-ons use it to find your files: `my_car/roof.cycle`. See [Shared files](SHARED-FILES.md#the-name-of-your-add-on). | The name is the name of the folder or of the `.pak` file. |
-| `Share=` | `1`: the other players in your local network get your car from your PC. `0`: they see the car from `StandIn=`. | `1` |
-| `StandIn=` | A car of the game. Other players see this car when they cannot get your car. | The first car of the game in the same class. |
+| `id` | The permanent name of the add-on. Other add-ons use it to find your files: `my_car/roof.cycle`. See [Shared files](SHARED-FILES.md#the-name-of-your-add-on). | The name is the name of the folder or of the `.pak` file. |
+| `share` | `true`: the other players in your local network get your car from your PC. `false`: they see the car from `stand_in`. | `true` |
+| `stand_in` | A car of the game. Other players see this car when they cannot get your car. | The first car of the game in the same class. |
 
-For `StandIn=`, use the name of the 3D model in the folder `models\vehicles` of the game, without `.model`. 26Viewer shows these names.
+For `stand_in`, use the name of the 3D model in the folder `models\vehicles` of the game, without `.model`. 26Viewer shows these names.
 
-## Mirrors
+## Lamps, indicators, underglow, horn and siren
 
-A mirror of your car can show what is behind the car. The game makes one picture for the mirror at the top of the screen. The plugin shows a part of this
-picture on each mirror of your car. Thus the mirrors have almost no effect on the speed of the game.
+These groups have a guide of their own: [Indicators, lights, horn and siren](LIGHTS-AND-SIREN.md).
 
-**In the 3D model:** give the glass of each mirror a texture of its own. Do not use this texture for a different part.
-The texture must be a new one. The plugin does not find the textures of the cars of the game.
+| Group | Function |
+| --- | --- |
+| `lights` / `headlights`, `low_beam`, `high_beam`, `fog_lights`, `running_lights`, `tail_lights`, `brake_lights`, `reversing_lights` | The flare around these lamps, and their light on the road. |
+| `lights` / `indicators` | The same for the indicators. Also how frequently they are bright, and their sounds. |
+| `lights` / `underglow` | The light on the road below the car. |
+| `lights` / `siren` | The sounds of the siren, and the patterns of its lamps. |
+| `lights` / `lever` | The sound of the lever when you set lights to on or off. |
+| `horn` | The sound of the horn. |
+| `turning_parts` | Parts that turn, for example a beacon. |
 
-**In `BlurAddOns.ini`:** write one part for each mirror. The name after `Mirror` is your decision.
+## Lamps in the cabin
 
-```ini
-[Mirror Left]
-Texture=my_car_mirror_left
-Look=-15 0
-See=17 12
-Brightness=1
+A car can have lamps in its cabin that a player sets to on or off. They are lamps as all others. The plugin can also put their light on the seats, on the dashboard and on the driver.
+
+> [!NOTE]
+> This is a function of the plugin, not of the game. The game has no lamps in the cabin. Without the plugin, these lamps stay dark.
+
+**In the 3D model:** make the lamp as [all other lamps](https://github.com/C6G3/Blur-Model-Tools/blob/main/docs/MATERIALS.md#how-lights-work): with the material `veh_Light_c_h` and its four UV maps. Give
+its part a name that starts with `e_CabinLight_`. The words after it are your decision, and they are the name of the lamp:
+
+| Name of the part | Name of the lamp |
+| --- | --- |
+| `e_CabinLight_Reading_Left` | `Reading Left` |
+| `e_CabinLight_Footwell` | `Footwell` |
+
+You write no line for the lamp. It is off at the start, and a script sets it to on. See [below](#set-a-lamp-to-on-or-off-with-a-click).
+
+**In `BlurAddOns.json`:** each lamp can have a group in `cabin`. The name of the lamp is the name of its group. This group is necessary only if you change a value, or if the lamp must put light into the cabin:
+
+```json
+"lights": {
+    "cabin": {
+        "Reading Left": {
+            "brightness": 2,
+            "on": false,
+            "fade": 0.25,
+            "cookie": { "towards": [-0.4, 0.05, 0.22], "angle": 72, "reach": 1.3, "colour": "FFE4BC", "intensity": 1 }
+        }
+    }
+}
 ```
 
-| Line | Function | Permitted values | If the line is not there |
+| Name | Function | Permitted values | If it is not there |
 | --- | --- | --- | --- |
-| `Texture=` | The name of the texture on the glass, without the extension. This line is necessary. | | |
-| `Look=` | The direction in which the mirror looks, in degrees. The first number is to the right, and the second number is up. `0 0` is directly to the rear. Use a negative number for left or down. | -70 to 70 | `0 0` |
-| `See=` | How much you see in the mirror, in degrees: the width, then the height. A smaller number makes all items larger. | 1 to 90 | `20 12` |
-| `Brightness=` | The brightness. `1` is the brightness of the world. | 0 to 10 | `1` |
+| `"Reading Left"` | The name of the lamp. Scripts use this name. | | |
+| `brightness` | How bright the lamp is when it is on. `1` is as bright as the other lamps of the car. | 0 to 50 | `1` |
+| `on` | `true`: the lamp is on from the start. | `true`, `false` | `false` |
+| `fade` | The time to go on or off, in seconds. | 0 to 10 | `0.2` |
+| `cookie` | The light of the lamp in the cabin. | a group, see below | The lamp is bright, but it does not put light on other items. |
 
-To find the correct values, sit in the car and look at the mirror. Change the numbers in the file, save it, and go back to the game.
-
-## Lights in the cabin
-
-Your car can have lamps in its cabin that a player sets to on or off. A lamp can be only a bright strip. It can also put light on the seats and on the
-driver.
-
-**In the 3D model:** give the lamp a texture of its own. This texture is the lamp when it is on.
-The texture must be a new one. The plugin does not find the textures of the cars of the game.
-
-**In `BlurAddOns.ini`:**
-
-```ini
-[Light Reading Left]
-Texture=my_car_light_left
-Brightness=4
-Off=3A3A38
-On=0
-Fade=0.25
-Point=0 0.750 0.274
-Towards=-0.40 0.05 0.22
-Angle=72
-Reach=1.3
-Colour=FFE4BC
-Strength=1
-```
-
-These lines tell the plugin what the lamp looks like:
-
-| Line | Function | Permitted values | If the line is not there |
+| Name in `cookie` | Function | Permitted values | If it is not there |
 | --- | --- | --- | --- |
-| `[Light Reading Left]` | The name of the light is `Reading Left`. Scripts use this name. | | |
-| `Texture=` | The name of the texture on the lamp, without the extension. | | You do not see the lamp. You see only its light on other parts. |
-| `Brightness=` | How bright the lamp is when it is on. `1` is as bright as the texture. | 0 to 50 | `2` |
-| `Off=` | The color of the lamp when it is off: red, green and blue, as on web pages. | `000000` to `FFFFFF` | almost black |
-| `On=` | `1`: the lamp is on from the start. `0`: it is off. | 0 or 1 | `0` |
-| `Fade=` | The time to go on or off, in seconds. | 0 to 10 | `0.2` |
+| `from` | The position of the light in the car, in meters from the center of the car: right, up, forward. | -20 to 20 | the position of the lamp |
+| `towards` | A position in the car. The light points to it. | -20 to 20 | `[0, -1, 0]`: down |
+| `angle` | The width of the light, in degrees. | 1 to 170 | `75` |
+| `reach` | How far the light goes, in meters. This name is necessary. | 0 to 20 | `0`: no light |
+| `colour` | The color of the light: red, green and blue, as on web pages. | `"000000"` to `"FFFFFF"` | a warm white |
+| `intensity` | How strong the light is. `1` is a usual reading lamp. | 0 to 100 | `1` |
 
-These lines tell the plugin where the light goes. They are necessary only when the lamp must put light on other parts:
+- **You can set this light in Blender.** The add-on [Blur Model Tools](https://github.com/C6G3/Blur-Model-Tools/blob/main/docs/PARTS.md#light-in-the-cabin-plugin-bluraddons) shows the light in the cabin,
+  and writes these lines for you.
+- A maximum of three lights can put light into the cabin at the same time.
+- With `from`, a light is also possible without a lamp.
 
-| Line | Function | Permitted values | If the line is not there |
-| --- | --- | --- | --- |
-| `Reach=` | How far the light goes, in meters. | 0 to 20 | `0`: no light on other parts |
-| `Point=` | The position of the lamp in the car, in meters from the center of the car: right, up, forward. | -20 to 20 | `0 0 0` |
-| `Towards=` | A position in the car. The lamp points to it. | -20 to 20 | `0 -1 0`: down |
-| `Angle=` | The width of the light, in degrees. | 1 to 170 | `75` |
-| `Colour=` | The color of the light. | `000000` to `FFFFFF` | a warm white |
-| `Strength=` | How strong the light is. `1` is a usual reading lamp. | 0 to 100 | `1` |
-
-### Set a light to on or off with a click
+### Set a lamp to on or off with a click
 
 Two more files are necessary. They use the plugins [BlurTriggers](https://github.com/C6G3/BlurTriggers) and
 [BlurScriptHook](https://github.com/C6G3/BlurScriptHook).
 
-`BlurTriggers.ini` in your add-on makes the button:
+`BlurTriggers.json` in your add-on makes the button:
 
-```ini
-[Trigger Reading Left]
-Point=-0.013 0.752 0.320
-View=inside
-Reach=0.018
-Text=Reading light
-Script=lights.lua
-Function=light
+```json
+{
+    "triggers": {
+        "Reading Left": {
+            "point": [-0.013, 0.752, 0.32], "view": "inside", "reach": 0.018,
+            "text": "Reading light", "script": "lights.lua", "function": "light"
+        }
+    }
+}
 ```
 
 `lua\lights.lua` in your add-on does the work:
@@ -138,73 +153,120 @@ end
 
 | Item | Function |
 | --- | --- |
-| `Point=` | The position of the button in the car, in the same units as above. |
-| `View=inside` | The button is available only when you sit in the car. |
-| `Reach=0.018` | How near the pointer must be to the button, in meters. |
-| `Script=lights.lua` | The script that contains the function. The plugin finds it in the folder `lua` of your add-on. |
-| `Function=light` | The function in this script. You write this function, thus its name is your decision. |
-| `part, event, amount, trigger` | The values that your function gets with each click. `trigger` is the name of the trigger. In this example, the trigger and the light have the same name. |
-| [`car.light(name)`](https://c6g3.github.io/BlurScriptHook/#car.light) | Sets the light to on when it is off, and to off when it is on. It gives you `true` when the light is then on. |
+| `"Reading Left"` | The name of the trigger. Here, it is also the name of the lamp. Thus one function is sufficient for all lamps. |
+| `point` | The position of the button in the car, in the same units as above. |
+| `"view": "inside"` | The button is available only when you sit in the car. |
+| `reach` | How near the pointer must be to the button, in meters. |
+| `text` | The first text near the pointer. |
+| `script` | The script that contains the function. The plugin finds it in the folder `lua` of your add-on. |
+| `function` | The function in this script. You write this function, thus its name is your decision. |
+| `part, event, amount, trigger` | The values that your function gets with each click. `trigger` is the name of the trigger. |
+| [`car.light(name)`](https://c6g3.github.io/BlurScriptHook/#car.light) | Sets the lamp to on when it is off, and to off when it is on. It gives you `true` when the lamp is then on. |
 | [`car.label(trigger, text)`](https://c6g3.github.io/BlurScriptHook/#car.label) | Changes the text near the pointer. |
 
-Here, `Function=open` is not possible. `open` is the function of BlurTriggers for doors and animations, and it does not know lights.
+Here, `"function": "open"` is not possible. `open` is the function of BlurTriggers for doors and animations, and it does not know lamps.
 
 These functions are related:
 
 | Function | Difference |
 | --- | --- |
-| `car.light("Reading Left", true)` | Always sets the light to on. With `false`, it always sets it to off. |
-| [`car.is_lit("Reading Left")`](https://c6g3.github.io/BlurScriptHook/#car.is_lit) | Tells you if the light is on. It does not change it. |
+| `car.light("Reading Left", true)` | Always sets the lamp to on. With `false`, it always sets it to off. |
+| [`car.is_lit("Reading Left")`](https://c6g3.github.io/BlurScriptHook/#car.is_lit) | Tells you if the lamp is on. It does not change it. |
 
-## Indicators, underglow, horn and siren
+## Mirrors
 
-These parts of the file have a guide of their own: [Indicators, lights, horn and siren](LIGHTS-AND-SIREN.md).
+A mirror of your car can show what is behind the car. The game makes one picture for the mirror at the top of the screen. The plugin shows a part of this
+picture on each mirror of your car. Thus the mirrors have almost no effect on the speed of the game.
 
-| Part | Function |
+**In the 3D model:** give the glass of each mirror a texture of its own. Do not use this texture for a different part.
+The texture must be a new one. The plugin does not find the textures of the cars of the game.
+
+**In `BlurAddOns.json`:** write one group for each mirror. Its name is your decision.
+
+```json
+"mirrors": {
+    "Left": { "texture": "my_car_mirror_left", "look": [-15, 0], "see": [17, 12], "brightness": 1 },
+    "Right": { "texture": "my_car_mirror_right", "look": [15, 0], "see": [17, 12], "brightness": 1 }
+}
+```
+
+| Name | Function | Permitted values | If it is not there |
+| --- | --- | --- | --- |
+| `texture` | The name of the texture on the glass, without the extension. This name is necessary. | | |
+| `look` | The direction in which the mirror looks, in degrees. The first number is to the right, and the second number is up. `[0, 0]` is directly to the rear. Use a negative number for left or down. | -70 to 70 | `[0, 0]` |
+| `see` | How much you see in the mirror, in degrees: the width, then the height. A smaller number makes all items larger. | 1 to 90 | `[20, 12]` |
+| `brightness` | The brightness. `1` is the brightness of the world. | 0 to 10 | `1` |
+
+To find the correct values, sit in the car and look at the mirror. Change the numbers in the file, save it, and go back to the game.
+
+## How the driver changes the gear
+
+In the game, the right hand of each driver goes to a gear lever. If your car has paddles behind the steering wheel, the hands of the driver can stay on the wheel. For each
+gear, one hand reaches behind the wheel and pulls its paddle. This is also correct when the steering wheel is turned.
+
+```json
+"driver": { "shift": "paddles" }
+```
+
+| Value | Movement of the driver |
 | --- | --- |
-| `[Indicators]` | Which lamps are indicators, how frequently they are bright, their halo and their sound. |
-| `[Headlights]` | Which lamps are the high beams. |
-| `[Switch]` | The sound of the lever when you set lights to on or off. |
-| `[Underglow]` | The light on the road below the car. |
-| `[Horn]` | The sound of the horn. |
-| `[Siren]`, `[Siren …]` | The sound of the siren, and the patterns of its lamps. |
-| `[Rotate …]` | A part that turns, for example a beacon. |
+| `"stick"` | The right hand goes to the gear lever, as in the game. |
+| `"paddles"` | The right hand pulls for a higher gear, and the left hand pulls for a lower gear. |
+| `"paddles_reversed"` | The left hand pulls for a higher gear, and the right hand pulls for a lower gear. |
+| `"right_paddle"` | The right hand pulls for all gears. |
+| `"left_paddle"` | The left hand pulls for all gears. |
+
+**If this group is not there, the plugin looks at the 3D model:**
+
+| Parts in the 3D model | Value |
+| --- | --- |
+| `e_PaddleShift_Left` and `e_PaddleShift_Right` | `"paddles"` |
+| only one of them | the paddle on this side |
+| none of them | `"stick"` |
+
+The game knows the names of these two parts, but it does not move them. The script `living_cars.lua`, which comes with BlurScriptHook, moves the paddles together with the hands. Your
+own script can do this also: `electrics.values.paddle_left` and `electrics.values.paddle_right` go from 0 (not pulled) to 1 (fully pulled).
+
+**To make the paddles in the 3D model:**
+
+1. Make each paddle a part by itself: `e_PaddleShift_Left` and `e_PaddleShift_Right`.
+2. If the paddles turn with the steering wheel, make `e_SteeringWheel` their parent. If they stay on the steering column, make `e_interior` their parent.
+
+A hinge is not necessary. Each paddle turns around a line that is 5 cm from its inner edge, nearer to the center of the steering wheel. This line leans to the front as the
+steering wheel does: `SteeringWheelTilt` in the data of the car.
 
 ## First values for scripts and pages
 
-`electrics.values` is a table that scripts, web pages and plugins use together. The part `[Values]` writes the first values into it:
+`electrics.values` is a table that scripts, web pages and plugins use together. The group `values` writes the first values into it:
 
-```ini
-[Values]
-beacon_speed=360
-theme=blue
+```json
+"values": { "beacon_speed": 360, "theme": "blue" }
 ```
 
-`beacon_speed` is then `electrics.values.beacon_speed` in a script and in a page. The names are your decision.
-[Shared values](SHARED-VALUES.md) describes the table, with examples.
+`beacon_speed` is then `electrics.values.beacon_speed` in a script and in a page. The names are your decision. A value can be a number, a text, `true`, `false`, a list or a
+group. [Shared values](SHARED-VALUES.md) describes the table, with examples.
 
 ## Parts with new names
 
-The name of a part in the 3D model tells the game what the part does. For example, `e_door_left` is a door. BlurAddOns adds new types of names. With
-them, a script can move parts for which the game has no name, and the plugin can use more lamps.
+The name of a part in the 3D model tells the game what the part does. For example, `e_door_left` is a door. BlurAddOns adds new types of names.
+
+**The names in this table are not names of the game.** They operate only with the plugin BlurAddOns. Without it, the game shows these parts, but the lamps stay dark and no
+part moves.
 
 | Name in the 3D model | Use it for | Name in a script |
 | --- | --- | --- |
 | `e_EngineBlock` | the engine | `"Engine Block"` |
 | `e_Needle_Speed` | the needle of an instrument | `"Needle Speed"` |
 | `e_MirrorSurface_Left` | the glass of a mirror | `"MirrorSurface Left"` |
-| `e_Extra_Flap` | all other parts | `"Extra Flap"` |
-| `e_HazardButton` | the button for the hazard lights | `"HazardButton"` |
-| `e_Siren_1` to `e_Siren_12` | the lamps of a siren | `"Siren 1"` |
-| `e_HeadLight_Left_1`, `e_SignalLight_FrontLeft_2` … | more lamps at one position. See [Two or more lamps at one position](LIGHTS-AND-SIREN.md#two-or-more-lamps-at-one-position). | `"HeadLight Left 1"` |
-| `e_Underglow_Front`, `_Back`, `_Left`, `_Right` | the positions of the light below the car | |
+| `e_Extra_Flap` | all other parts that a script moves | `"Extra Flap"` |
+| lamps, for example `e_LowBeam_Left` or `e_Siren_1` | [The names of the lamps](LIGHTS-AND-SIREN.md#the-names-of-the-lamps) | `"LowBeam Left"`, `"Siren 1"` |
 
-For the first four types, the word after the last `_` is your decision. Capital letters are not important.
+Except for the engine and the lamps, the word after the last `_` is your decision. Capital letters are not important.
 
 > [!NOTE]
 > All cars together can have a maximum of 52 of these names. If there are more, the other parts do not move, and `BlurAddOns.log` tells you about it.
 
-The [add-on for Blender](https://github.com/C6G3/Blender-Blur-Import-export/blob/main/docs/PARTS.md) gives a part its name.
+The [add-on for Blender](https://github.com/C6G3/Blur-Model-Tools/blob/main/docs/PARTS.md) gives a part its name. Its guide shows all names of the game.
 
 This is a full script that turns the needle of a speedometer. Put it into the folder `lua` of your add-on:
 
@@ -245,19 +307,10 @@ BlurAddOns exports these functions. Get them with `GetProcAddress`. `car` is the
 | `int BlurAddOnsRead(int car, const char* file, char* buffer, int room)` | Copies a file from the add-on of this car into your buffer. You get the length of the file, or -1. |
 | `int BlurAddOnsList(int car, const char* folder, char* buffer, int room)` | Gives you the names of the files in a folder of this add-on, one on each line. |
 | `int BlurAddOnsPart(const char* name)` | Gives you the number of a part with a new name: its type × 256 + its position. You get -1 if there is no such name. |
-| `int BlurAddOnsSwitch(const char* what, int how)` | Sets `left`, `right`, `hazard`, `headlights`, `high beams`, `fog lights`, `taillights`, `underglow`, `siren` or `horn`. `how` and the result are as for `BlurAddOnsLight`. |
+| `int BlurAddOnsSwitch(const char* what, int how)` | Sets `left`, `right`, `hazard`, `headlights`, `high beams`, `fog lights`, `taillights`, `underglow`, `siren`, `horn` or `flash` (the key **M**). `how` and the result are as for `BlurAddOnsLight`. |
 | `int BlurAddOnsLight(int car, const char* light, int how)` | Sets a light in the cabin. `how` is `1` for on, `0` for off, `2` for a change, and `-1` for a question. You get `1` when the light is then on, `0` when it is off, and `-1` when the car has no such light. |
 
 For all other files, use the header in [Shared files](SHARED-FILES.md#for-your-own-plugin-c). For `electrics.values`, use the header in
 [Shared values](SHARED-VALUES.md#example-6-your-own-plugin-in-c).
 
-## Related guides
-
-| Guide | Subject |
-| --- | --- |
-| [Make an add-on car](MAKE-A-CAR.md) | The start for a new car. |
-| [Shared files](SHARED-FILES.md) | Use files of a different add-on. |
-| [Shared values](SHARED-VALUES.md) | `electrics.values` for scripts, pages and plugins. |
-| [Indicators, lights, horn and siren](LIGHTS-AND-SIREN.md) | The lamps of the car, and their keys. |
-| [BlurTriggers](https://github.com/C6G3/BlurTriggers/blob/main/docs/MODDING.md) | All lines of `BlurTriggers.ini`. |
-| [BlurScriptHook](https://github.com/C6G3/BlurScriptHook/blob/main/docs/MODDING.md) | How to write scripts. |
+All guides for an add-on: [Make your own add-on](../README.md#make-your-own-add-on).

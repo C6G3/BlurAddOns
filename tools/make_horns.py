@@ -1,5 +1,5 @@
-"""Makes the sounds in sounds/, worked out from numbers: horns and sirens, which go on without a gap when they are played again and again, and the
-clicks in the cabin.
+"""Makes most of the sounds in sounds/, worked out from numbers: horns and sirens, which go on without a gap when they are played again and again, and
+the relay of the indicators. lever.wav is a recording, and doesn't come from here.
 
     python tools/make_horns.py
 
@@ -39,9 +39,11 @@ def through(signal, *bells):
     return np.fft.irfft(spectrum * shape, len(signal))
 
 
-def keep(name, signal, loudness=0.8, rate=RATE):
+def keep(name, signal, loudness=0.8, rate=RATE, pressed=True):
+    """pressed: what is quiet gets louder, and all of it a bit sharper."""
     FOLDER.mkdir(exist_ok=True)
-    signal = np.tanh(1.6 * signal / np.abs(signal).max())
+    if pressed:
+        signal = np.tanh(1.6 * signal / np.abs(signal).max())
     samples = (signal / np.abs(signal).max() * loudness * 32767).astype("<i2")
     with wave.open(str(FOLDER / name), "wb") as file:
         file.setnchannels(1)
@@ -51,11 +53,23 @@ def keep(name, signal, loudness=0.8, rate=RATE):
     print(f"{name}: {len(samples) / rate:.2f} s, {len(samples) * 2 // 1024} KB")
 
 
-def horn():
-    """Two discs, a third apart, as in most cars."""
-    t = loop(0.5)
-    signal = sum(tone(pitch * t, 0.75, 24, pitch) for pitch in (416, 522))
-    keep("horn.wav", through(signal, (2100, 700, 1.0), (3300, 600, 0.5), (900, 500, 0.45)))
+# The horn of a car as one hears it from its seats: the two notes, and how strong each overtone is, with where it is in its turn at the beginning.
+HORN = {
+    426: [(1, 2.1), (0.442, -1.57), (0.677, 0.32), (0.332, 1.4), (0.169, 2.95), (0.18, -1.51), (0.055, -0.27), (0.025, 1.55), (0.008, 2.65)],
+    512: [(0.36, 1.29), (0.347, 1.73), (0.185, -2.34), (0.096, 1.79), (0.067, 1.32), (0.015, -1.95), (0.005, -3.0)],
+}
+
+
+def horn(seconds=2.0):
+    """No horn is quite steady: each overtone gets a little louder and quieter, a few times per second."""
+    t = loop(seconds)
+    chance = np.random.default_rng(8)
+    signal = np.zeros_like(t)
+    for pitch, overtones in HORN.items():
+        for number, (strength, phase) in enumerate(overtones, 1):
+            life = sum(np.sin(2 * np.pi * (turns / seconds) * t + chance.uniform(0, 2 * np.pi)) * chance.uniform(0, 1) for turns in (3, 5, 7, 11))
+            signal += strength * (1 + 0.025 * life) * np.cos(2 * np.pi * pitch * number * t + phase)
+    keep("horn.wav", signal, 0.95, pressed=False)
 
 
 def police_horn():
@@ -112,13 +126,6 @@ def relay():
     keep("indicator off.wav", opens, 0.6, CLICK_RATE)
 
 
-def lever():
-    """The stalk behind the steering wheel: it goes over a notch, and rests against its end."""
-    notch = knock(0.16, 0.003, (1500, 0.4, 0.006), (2700, 0.25, 0.004), (620, 0.6, 0.012), (190, 0.6, 0.02), seed=6)
-    end = knock(0.16, 0.047, (1150, 0.35, 0.007), (2100, 0.2, 0.004), (430, 0.8, 0.016), (150, 0.8, 0.026), noise=0.35, seed=7)
-    keep("lever.wav", 0.7 * notch + end, 0.8, CLICK_RATE)
-
-
 if __name__ == "__main__":
     horn()
     police_horn()
@@ -126,4 +133,3 @@ if __name__ == "__main__":
     sweep("yelp.wav", 0.95 / 2 * 2, 640, 1420, 0.35)
     two_tones()
     relay()
-    lever()

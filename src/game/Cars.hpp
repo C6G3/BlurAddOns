@@ -56,6 +56,11 @@ struct Part {
 static_assert(sizeof(Part) == 0x184 && offsetof(Part, seat) == 0x30 && offsetof(Part, parent) == 0x9C && offsetof(Part, isGone) == 0xBD && offsetof(Part, lamp) == 0xDC && offsetof(Part, mesh) == 0xF4);
 static_assert(offsetof(Part, element) == 0xF8 && offsetof(Part, kind) == 0x154);
 
+/// The middle of a part, seen from its zero point, and in the world.
+inline addon::Vec3 middleOf(const Part& part) { return part.mesh != nullptr ? (part.element->low + part.element->high) * 0.5f : addon::Vec3{}; }
+inline addon::Vec3 middleInWorld(const Part& part) { return part.shown.toWorld(middleOf(part)); }
+inline bool isLamp(const Part& part) { return part.lamp != nullptr && part.lamp->kind == Lamp::kLamp; }
+
 inline constexpr int kPlaces = 16; ///< left, right, front... see PartNames.cpp
 inline constexpr int kKinds = 37;  ///< door, bonnet, mirror...
 
@@ -87,7 +92,7 @@ struct CarParts {
     std::byte unknown0ED[3];
     bool hasTailLights;        // 0F0
     std::byte unknown0F1;
-    bool hasHighBeam;          // 0F2
+    bool hasHighBeam;          // 0F2  only e_FogLight_... is lit with it
     bool isOnTheGround;        // 0F3  with all wheels
     std::byte unknown0F4[0xB4];
     PartsOfKind parts[kKinds]; // 1A8

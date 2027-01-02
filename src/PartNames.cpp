@@ -17,7 +17,7 @@ namespace addon {
 namespace {
 
 constexpr std::string_view kOwnKinds[] = {"engineblock", "needle", "mirrorsurface", "extra", "underglow"};
-constexpr std::string_view kOwnLamps[] = {"hazardbutton", "siren"};
+constexpr std::string_view kOwnLamps[] = {"hazardbutton", "siren", "lowbeam", "highbeam", "cabinlight"};
 
 struct Named {
     std::string_view name; ///< its letters
@@ -155,6 +155,22 @@ std::optional<PartNumbers> numbersOfPart(std::string_view name)
     return numbersOfOwnPart(name);
 }
 
+std::string nameOfPart(PartNumbers part)
+{
+    {
+        const std::lock_guard lock(g_known.mutex);
+        for (const auto& [letters, numbers] : g_known.parts)
+            if (numbers == part)
+                return letters;
+    }
+    const auto called = [](std::span<const Named> all, int number) {
+        const auto found = std::ranges::find(all, number, &Named::number);
+        return found != all.end() ? std::string(found->name) : std::to_string(number);
+    };
+    const std::string kind = called(kKinds, part.kind), place = called(kPlacesOfGame, part.place);
+    return place.empty() ? kind : kind + " " + place;
+}
+
 bool isOwnLamp(PartNumbers part)
 {
     if (std::ranges::find(kLevers, part.kind) == std::end(kLevers))
@@ -167,6 +183,15 @@ std::vector<NumberedLamp> numberedLamps()
 {
     const std::lock_guard lock(g_known.mutex);
     return g_known.numbered;
+}
+
+std::vector<PartNumbers> ownPartsCalled(std::string_view letters)
+{
+    const std::lock_guard lock(g_known.mutex);
+    std::vector<PartNumbers> found;
+    for (auto known = g_known.parts.lower_bound(letters); known != g_known.parts.end() && known->first.starts_with(letters); ++known)
+        found.push_back(known->second);
+    return found;
 }
 
 std::optional<PartNumbers> knownNumbersOfOwnPart(std::string_view name)

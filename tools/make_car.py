@@ -1,8 +1,8 @@
 """Makes add-on cars. The source of a car is a folder with readable files; what is made from it goes into the game.
 
     make_car.py --game "[game folder]" list                       the game's cars, colours and sounds
-    make_car.py --game "[game folder]" new addons/chiron --from Koenigsegg_CCXR_Stock    starts a car, with all values of that one
-    make_car.py --game "[game folder]" build addons/chiron        puts it into [game folder]/addons/chiron
+    make_car.py --game "[game folder]" new addons/roadster --from Koenigsegg_CCXR_Stock  starts a car, with all values of that one
+    make_car.py --game "[game folder]" build addons/roadster      puts it into [game folder]/addons/roadster
 
 In the folder of a car:
 
@@ -11,6 +11,8 @@ In the folder of a car:
     hinges.json     where doors, boot and bumpers swing when they come loose
     damage.json     from how much damage on they come loose, and which other parts a crash takes along (VEH_DamageSetup).
                     Without this file it is as in all cars of the game
+    camera.json     where the camera behind the car stands: how far behind its middle and how high above it, in metres, how far
+                    it looks down, in degrees (less than 0), and how much it sees from top to bottom, in degrees
     paint.json      the colour it comes in, as light: 0 to 1. The first one is what you look at straight, the others lie
                     where the paint turns away from you
     lights.json     the flares around its lamps: one of the game's ("list" shows them), one of its own in { }, made of
@@ -25,18 +27,19 @@ Files that car.json can name, next to it or with a full path: "model", a 3D mode
 With "share": false, other players in a local network see the car of the game that this one was made from.
 
 What a plugin has to know about the car stands in a file named like that plugin. A plugin whose file isn't there does what it does with
-every car. These stand next to car.json, and go into the add-on as they are; only to BlurAddOns.ini the tool adds what car.json says:
+every car. These stand next to car.json, and go into the add-on as they are; only to BlurAddOns.json the tool adds the group "addon" with what
+car.json says, when it has none:
 
-    BlurAddOns.ini            what its mirrors show: a section for each, [Mirror Left], with the lines Texture=, Look= and See=
-    BlurAdvancedCamera.ini    where its views are in this car: Interior=0 0.05 0.1 moves the driver's eyes to the right, up
-                              and forward; Far=1.6 0.15 and Close=0.68 0 are a distance and a height each
-    BlurTriggers.ini          what can be opened and clicked in it, where that differs from other cars
+    BlurAddOns.json           its lamps, its horn and siren, its mirrors, and how its driver shifts
+    BlurAdvancedCamera.json   where its views are in this car: "interior": { "eyes": [0, 0.05, 0.1] } moves the driver's eyes to the
+                              right, up and forward
+    BlurTriggers.json         what can be opened and clicked in it, where that differs from other cars
     animations                a folder with clips (.cycle) that move its parts, a roof for example. BlurTriggers plays them
     audio                     a folder with sounds (.wav) for doors, motors and scripts; also showroom.wav, how it revs in the
                               showroom, when it isn't to be made from the recordings in sound.json
-    BlurCef.ini               which of its screens and dials show a web page
+    BlurCef.json              which of its screens and dials show a web page
     BlurCef                   a folder with these pages and all that belongs to them
-    lua                       a folder with scripts: the functions that BlurTriggers.ini and BlurCef.ini name. The plugin
+    lua                       a folder with scripts: the functions that BlurTriggers.json and BlurCef.json name. The plugin
                               BlurScriptHook runs them
 
 [game folder] is the one with Blur.exe. The files of the game are only read.
@@ -57,16 +60,12 @@ from game_files import Archive
 CAR, PAINT, HANDLING, HINGES, MAKER, WHEELS = ("AmaxVehicle", "VEH_PaintJob", "RP_CarDynamics", "VEH_Constraints",
                                                "AmaxManufacturer", "AmaxWheelModel")
 LIGHTS, FLARE, MATERIALS, MATERIAL_OF_PART = "VEH_LightFlares", "Light_Object", "VEH_MaterialDefaults", "VEH_MaterialInstance"
-DAMAGE = "VEH_DamageSetup"
+DAMAGE, CHASE = "VEH_DamageSetup", "AmaxChaseParam"
 SOUND, SOUND_WIRING, SOUND_GRAPH = "AudioEntityProxy", "AudioEntityDef", "AudioObject"
 
-ADDON_INI = """\
-; What BlurAddOns has to know about this car when you play with others in a local network.
-; They see this car of the game when they don't have the plugin.
-StandIn={stand_in}
-; 1: whoever has the plugin sees, feels and hears your car while you play together. 0: he sees the one above, too.
-Share={share}
-"""
+ADDON = """
+    // A local network. share: true: the other players see, feel and hear this car. false: they see the car of the game in "stand_in".
+    "addon": {{ "share": {share}, "stand_in": "{stand_in}" }}"""
 
 
 # The game's data ------------------------------------------------------------------------------------
@@ -170,6 +169,7 @@ def start_car(given):
     given.car.mkdir(parents=True, exist_ok=True)
     write_json(given.car / "handling.json", game.values(flask_values.number_in(car.pop("dynamics"))))
     write_json(given.car / "hinges.json", game.values(flask_values.number_in(car["baseVehicle"].pop("constraints"))))
+    write_json(given.car / "camera.json", game.values(flask_values.number_in(car["CameraParam"].pop("Chase"))))
     if paints := car["baseVehicle"].pop("paintJobs"):
         write_json(given.car / "paint.json", game.values(flask_values.number_in(paints[0])))
     if lights := car["baseVehicle"].pop("lightFlares"):
@@ -198,7 +198,7 @@ def build_car(given):
 
     recipe, key = read_json(given.car / "car.json"), given.car.resolve().name
     if "cameras" in recipe:  # as in 0.10.3
-        raise SystemExit('car.json, "cameras": this stands in a file of its own now, BlurAdvancedCamera.ini next to car.json: Interior=0 0.05 0.1')
+        raise SystemExit('car.json, "cameras": this stands in a file of its own now, BlurAdvancedCamera.json next to car.json: { "interior": { "eyes": [0, 0.05, 0.1] } }')
     game = Game(given.game)
     base = game.pick(CAR, recipe["made from"])
     original = game.values(base)
@@ -231,6 +231,7 @@ def build_car(given):
            "Manufacturer": original["Manufacturer"], "dynamics": original["dynamics"]} | recipe["values"]
     car["baseVehicle"] = {field: original["baseVehicle"][field] for field in ("constraints", "paintJobs", "lightFlares", "materialOverrides")} \
         | car["baseVehicle"]
+    car["CameraParam"] = original["CameraParam"] | car["CameraParam"]
     if (given.car / "handling.json").exists():
         handling[number_for("handling")] = (HANDLING, read_json(given.car / "handling.json") | {"name": key})
         car["dynamics"] = flask_values.reference(next(iter(handling)))
@@ -242,6 +243,10 @@ def build_car(given):
         damage = number_for("damage")
         records[damage] = (DAMAGE, read_json(given.car / "damage.json"))
         car["baseVehicle"]["damagedParts"] = flask_values.reference(damage)
+    if (given.car / "camera.json").exists():
+        camera = number_for("camera")
+        records[camera] = (CHASE, read_json(given.car / "camera.json"))
+        car["CameraParam"]["Chase"] = flask_values.reference(camera)
     if (given.car / "paint.json").exists():
         paint = number_for("paint")
         look[paint] = (PAINT, read_json(given.car / "paint.json") | {"name": key})
@@ -323,10 +328,12 @@ def build_car(given):
             raise SystemExit(f"{out} is there already, and it isn't this car")
         shutil.rmtree(out)
     out.mkdir(parents=True)
-    ini = ADDON_INI.format(stand_in=game.names[base], share=int(recipe.get("share", True)))
-    if (own := given.car / "BlurAddOns.ini").exists():
-        ini += "\n" + own.read_text(encoding="utf-8")
-    (out / "BlurAddOns.ini").write_text(ini, encoding="utf-8")
+    own = (given.car / "BlurAddOns.json").read_text(encoding="utf-8") if (given.car / "BlurAddOns.json").exists() else "{\n}\n"
+    if not re.search(r'(?m)^\s*"addon"\s*:', own):
+        addon = ADDON.format(stand_in=game.names[base], share=json.dumps(bool(recipe.get("share", True))))
+        others = "," if re.search(r'(?m)^\s*"', own) else ""
+        own = re.sub(r"(?m)^\{", lambda _: "{" + addon + others, own, count=1)
+    (out / "BlurAddOns.json").write_text(own, encoding="utf-8")
     (out / f"{key}.bin").write_bytes(flask_values.make(game.schema(CAR), records).write())
     # The game reads them in the order of their names. A sound looks up its wiring at once, so that comes before it.
     for name, like, made in (("flares", FLARE, flares), ("handling", HANDLING, handling), ("look", MATERIALS, look),
@@ -344,7 +351,7 @@ def build_car(given):
         (out / "ui" / "data" / f"{key}.bpr").write_bytes(menu_files.picture_pack(pictures))
     of_others = [path for pattern in ("animations/**/*", "audio/*.wav", "trigger sounds/**/*", "BlurCef/**/*", "lua/**/*")
                  for path in given.car.glob(pattern) if path.is_file()]
-    for source in [*given.car.glob("*.ini"), *given.car.glob("*.lua"), *of_others]:
+    for source in [*(path for path in given.car.glob("Blur*.json") if path.name != "BlurAddOns.json"), *given.car.glob("*.lua"), *given.car.glob("**/README.txt"), *of_others]:
         copies[source.relative_to(given.car).as_posix()] = source
     for place, source in copies.items():
         (out / place).parent.mkdir(parents=True, exist_ok=True)

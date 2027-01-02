@@ -24,8 +24,10 @@ These words have a special meaning in the guides:
 | **Lights in the cabin** | An add-on car can have lamps that you set to on or off. |
 | **Indicators and hazard lights** | All cars have them, also the cars of the game. See [Indicators, lights, horn and siren](docs/LIGHTS-AND-SIREN.md). |
 | **Switches for the lights** | You can set the low beams, the high beams, the fog lights and the tail lights to on or off. You hear the lever and the click of the indicators. |
+| **Flares and cookies** | Each lamp can have a flare, which is a star or a glow around it, and a cookie, which is its light on the road. The two can have the color and the brightness of the lamp. |
 | **Underglow** | A light on the road below the car, in the color of the car or in a color of your own. |
-| **Horn and siren** | All cars have them. The lamps of a siren can have their own patterns. |
+| **Horn and siren** | All cars have them. The siren has three sounds, and its lamps can have their own patterns. |
+| **Paddles** | The driver can pull paddles behind the steering wheel. In the game, all drivers use a gear lever. |
 | **Shared values** | Scripts, web pages and plugins use one table for the values of the car. See [Shared values](docs/SHARED-VALUES.md). |
 | **More parts that move** | Engines, needles and other parts of an add-on car can move. |
 
@@ -52,10 +54,10 @@ These files are then in your game:
 | --- | --- |
 | `[game folder]\winmm.dll` | Loads plugins into the game. This is the 32-bit version of Ultimate ASI Loader. The 64-bit version does not work with Blur. |
 | `[game folder]\scripts\BlurAddOns.asi` | The plugin. |
-| `[game folder]\scripts\BlurAddOns.ini` | Your settings. The plugin makes this file when the game starts for the first time. |
+| `[game folder]\scripts\BlurAddOns.json` | Your settings. The plugin makes this file when the game starts for the first time. |
 | `[game folder]\addons` | The folder for your add-ons. |
 
-To remove the plugin, delete `BlurAddOns.asi` and `BlurAddOns.ini`. To remove your cars also, delete the folder `addons`.
+To remove the plugin, delete `BlurAddOns.asi` and `BlurAddOns.json`. To remove your cars also, delete the folder `addons`.
 
 ## Add a car
 
@@ -65,8 +67,9 @@ To remove the plugin, delete `BlurAddOns.asi` and `BlurAddOns.ini`. To remove yo
 
 | You want to | Do this |
 | --- | --- |
-| set a car to off | Put the character `_` at the start of its name, for example `_chiron.pak`. |
+| set a car to off | Put the character `_` at the start of its name, for example `_My Car.pak`. |
 | remove a car | Delete its folder or its `.pak` file. |
+| drive a car in all events | Set `any_event` to `true` in [your settings](#settings). Usually, an event shows only the cars of its class. |
 | give a car to a different person | Give this person the `.pak` file. [26Viewer](https://github.com/C6G3/26Viewer) makes a `.pak` file from a folder. |
 
 There are no cars in the download of the plugin.
@@ -81,30 +84,53 @@ There are no cars in the download of the plugin.
 | **,** and **.** | indicators, left and right |
 | **/** | hazard lights |
 | **N** | headlights: low beams, then high beams, then off |
+| **M** | high beams, while you hold the key |
 | **Alt + N** | fog lights, if the car has them |
 | **Shift + N** | underglow, if the car has it |
 | **H** | horn. It operates while you hold the key. |
-| **Shift + H** | siren |
+| **Shift + H** | the lamps of the siren, on and off |
+| **Alt + H** | the sound of the siren: the subsequent sound, then no sound |
+
+To change the keys, see [Settings](#settings).
 
 ## Settings
 
-Open `[game folder]\scripts\BlurAddOns.ini` with a text editor. The game reads the file when it starts.
+Open `[game folder]\scripts\BlurAddOns.json` with a text editor. The game reads the file when it starts. The file has three groups: `cars`, `lan` and `keys`.
 
-| Line | Function | Usual value |
-| --- | --- | --- |
-| `AnyEvent=` | `1`: you can drive an add-on car in all events. `0`: only in the events for its class. | `1` |
-| `Send=` | `1`: other players in your local network get your car. `0`: they see a car of the game. | `1` |
-| `Receive=` | `1`: you get the cars of the other players. `0`: you see cars of the game. | `1` |
-| `Lamps=` | `1`: the players in a local network see the indicators, the lamps, the underglow and the siren of each other, and hear the horns. `0`: they do not. | `1` |
-| `MaxSize=` | The maximum number of MB of a car in the network. The plugin does not send or get larger cars. | `100` |
-| `Port=` | The UDP port for the cars. It must be the same on all PCs. | `20105` |
-| `Left=`, `Right=`, `Hazard=`, `Headlights=`, `FogLights=`, `Underglow=`, `Horn=`, `Siren=` | The keys. You can write a letter, a digit, `F1` to `F12`, `COMMA`, `PERIOD`, `SLASH`, `SPACE` or `NUMPAD0`, and `Shift+`, `Ctrl+` or `Alt+` before it. `none`: there is no key. | the keys above |
+| Group | Name | Function | Usual value |
+| --- | --- | --- | --- |
+| `cars` | `any_event` | `true`: you can drive an add-on car in all events. `false`: only in the events for its class. | `false` |
+| `lan` | `send` | `true`: other players in your local network get your car. `false`: they see a car of the game. | `true` |
+| `lan` | `receive` | `true`: you get the cars of the other players. `false`: you see cars of the game. | `true` |
+| `lan` | `lamps` | `true`: the players in a local network see the indicators, the lamps, the underglow and the siren of each other, and hear the horns. `false`: they do not. | `true` |
+| `lan` | `max_size` | The maximum number of MB of a car in the network. The plugin does not send or get larger cars. | `100` |
+| `lan` | `port` | The UDP port for the cars. It must be the same on all PCs. | `20105` |
+| `keys` | `left`, `right`, `hazard`, `headlights`, `flash`, `fog_lights`, `underglow`, `horn`, `siren`, `siren_sound` | The keys. `flash` is the key for the high beams that you hold, `siren` is for the lamps of the siren, and `siren_sound` is for its sound. | [the keys above](#keys) |
+
+**Example.** The horn has the key **B**, the fog lights have **Shift + F**, and there is no key for the siren:
+
+```json
+"keys": {
+    "horn": "B",
+    "fog_lights": "Shift+F",
+    "siren": "none"
+}
+```
+
+| Item | Function |
+| --- | --- |
+| `"B"` | A letter, a digit, `F1` to `F12`, `COMMA`, `PERIOD`, `SLASH`, `SPACE` or `NUMPAD0`. |
+| `"Shift+F"` | `Shift+`, `Ctrl+` or `Alt+` before the key: you hold this key also. |
+| `"none"` | There is no key for this function. |
+| a name that is not there, for example `"left"` | The plugin uses the usual value. |
+
+If the file contains an error, `BlurAddOns.log` shows the number of the line. [How to write the file](docs/ADD-ON-SETTINGS.md#how-to-write-the-file) shows the rules.
 
 ## In a local network
 
 You can drive your add-on car against other players, also when they do not have it. Do these steps on each PC before the race:
 
-1. Install the same version of BlurAddOns. Version 0.17 or newer is necessary.
+1. Install the same version of BlurAddOns on all PCs. Version 0.18 and version 0.17 cannot send cars to each other.
 2. If Windows Firewall shows a message about Blur, let Blur use private networks.
 
 This is what occurs then:
@@ -116,7 +142,8 @@ This is what occurs then:
 5. If a file does not come, the other player sees a car of the game as a replacement. The race continues.
 6. The other PC deletes the files of the car when no player drives the car. All files are deleted at the end of the session.
 
-Your PC sends the data, the 3D model, the animations and the sounds of the car. It does not send scripts, web pages or the picture for the menus.
+Your PC sends the data, the 3D model, the animations, the sounds of the car and the settings of its lamps. It does not send scripts, web pages, pictures for cookies or the
+picture for the menus.
 
 Online play is not possible while plugins are active. See [Online play](#online-play).
 
@@ -127,10 +154,11 @@ Start with the first guide. Each guide has examples, and a table that describes 
 | Guide | Subject |
 | --- | --- |
 | [Make an add-on car](docs/MAKE-A-CAR.md) | **Start here.** From a copy of a car to your own car, one step at a time. |
+| [How your car drives](docs/HANDLING.md) | The mass, the engine, the gears, the grip and the maximum speed. |
 | [Shared files](docs/SHARED-FILES.md) | Use the files of a different add-on. Make an add-on with only sounds or animations. |
-| [Indicators, lights, horn and siren](docs/LIGHTS-AND-SIREN.md) | The lamps of your car, underglow, patterns for a siren, and parts that turn. |
-| [Shared values](docs/SHARED-VALUES.md) | `electrics.values`: one table for Lua, HTML, `.ini` files and C++. |
-| [The settings of an add-on](docs/ADD-ON-SETTINGS.md) | `BlurAddOns.ini`: name, local network, mirrors, lights in the cabin, and parts with new names. |
+| [Indicators, lights, horn and siren](docs/LIGHTS-AND-SIREN.md) | The names of all lamps, flares and cookies, underglow, patterns for a siren, and parts that turn. |
+| [Shared values](docs/SHARED-VALUES.md) | `electrics.values`: one table for Lua, HTML, `BlurAddOns.json` and C++. |
+| [The settings of an add-on](docs/ADD-ON-SETTINGS.md) | `BlurAddOns.json`: name, local network, mirrors, lights in the cabin, the hands of the driver, and parts with new names. |
 | [BlurTriggers](https://github.com/C6G3/BlurTriggers/blob/main/docs/MODDING.md) | Doors, buttons and knobs that you click. Roofs that open. |
 | [BlurScriptHook](https://github.com/C6G3/BlurScriptHook/blob/main/docs/MODDING.md) | Lua scripts for the game and for your car. |
 | [BlurCef](https://github.com/C6G3/BlurCEF/blob/main/docs/MODDING.md) | Web pages: a dashboard that shows the speed, and windows in the game. |
@@ -142,7 +170,7 @@ These two programs help you:
 | Program | Function |
 | --- | --- |
 | [26Viewer](https://github.com/C6G3/26Viewer) | Makes a new add-on. Shows and changes the files of the game and of add-ons. |
-| [Add-on for Blender](https://github.com/C6G3/Blender-Blur-Import-export) | Opens and saves the 3D models and the animations of Blur in Blender. |
+| [Add-on for Blender](https://github.com/C6G3/Blur-Model-Tools) | Opens and saves the 3D models and the animations of Blur in Blender. |
 
 ## Online play
 
@@ -175,7 +203,7 @@ If this does not help you, [write to us](https://github.com/C6G3/BlurAddOns/issu
 
 ## Tests
 
-These functions were tested in the game in December 2026:
+These functions were tested in the game in December 2026 and January 2027:
 
 - a new car in the showroom and in races, as a folder and as a `.pak` file
 - shared files: scripts, animations and sounds of a different add-on
@@ -183,7 +211,9 @@ These functions were tested in the game in December 2026:
 - the same race with a slow connection, and with a connection that stopped
 - mirrors, lights in the cabin, and parts that move
 - indicators, headlights, underglow, horn and siren, alone and in a local network
-- shared values in Lua, HTML and `.ini` files
+- flares and cookies in the color of a lamp, also of a lamp that shows a web page
+- the driver with a gear lever, with two paddles and with one paddle
+- shared values in Lua, HTML and `BlurAddOns.json`
 
 These items were not tested in the game: more than two players, and two players on one screen.
 

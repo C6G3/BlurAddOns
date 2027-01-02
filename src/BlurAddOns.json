@@ -1,0 +1,46 @@
+// The settings of the plugin BlurAddOns for all cars. The game reads this file when it starts.
+// If a name is missing, the plugin uses its usual value. BlurAddOns.log shows errors.
+// More about each name: https://github.com/C6G3/BlurAddOns#settings
+//
+// cars
+//   any_event    true: you can select add-on cars before each event. false: only if the event permits their class
+// lan            a race in your own network
+//   send         true: the other players see, feel and hear your add-on car
+//   receive      true: you see, feel and hear their add-on cars
+//   lamps        true: all players see the lamps of all cars, and hear their horns and sirens
+//   max_size     the largest car that the plugin sends or gets, in megabytes
+//   port         the UDP port. It must be the same on each PC
+// keys           a letter, a digit, F1 to F12, COMMA, PERIOD, SLASH, SPACE, NUMPAD0. Shift+, Ctrl+ or Alt+ can be before it. "none": no key
+//   left, right  the indicators
+//   hazard       the hazard lights
+//   headlights   low beams, high beams, off
+//   flash        the high beams, while you hold the key
+//   fog_lights   the fog lights
+//   underglow    the light below the car
+//   horn         the horn, while you hold the key
+//   siren        the lamps of the siren
+//   siren_sound  the next sound of the siren, and after the last one no sound
+{
+    "cars": {
+        "any_event": false
+    },
+    "lan": {
+        "send": true,
+        "receive": true,
+        "lamps": true,
+        "max_size": 100,
+        "port": 20105
+    },
+    "keys": {
+        "left": "COMMA",
+        "right": "PERIOD",
+        "hazard": "SLASH",
+        "headlights": "N",
+        "flash": "M",
+        "fog_lights": "Alt+N",
+        "underglow": "Shift+N",
+        "horn": "H",
+        "siren": "Shift+H",
+        "siren_sound": "Alt+H"
+    }
+}

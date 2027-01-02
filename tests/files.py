@@ -19,10 +19,10 @@ ADD_ONS = {
                "animations/roof.cycle": "chiron clip", "animations/doors/left.cycle": "chiron left", "chiron.bin": "chiron model",
                "loose.lua": "beside the others", "addons/x.txt": "a folder with that name", "_draft.txt": "off",
                "lua/helper.lua": "beside the roof", "lua/lib/helper.lua": "beside the maths", "lua/lib/turn.cycle": "a clip beside a script"},
-    "Nissan GT-R (R35)": {"BlurAddOns.ini": "Id=gtr", "lua/gtr_roof.lua": "gtr", "animations/nissan.cycle": "gtr clip"},
+    "Nissan GT-R (R35)": {"BlurAddOns.json": '{"addon": {"id": "gtr"}}', "lua/gtr_roof.lua": "gtr", "animations/nissan.cycle": "gtr clip"},
     "door pack": {"audio/metal/open.wav": "metal", "audio/open.wav": "open", "about.txt": "doors for all"},
-    "second gtr": {"BlurAddOns.ini": "Id=GTR", "lua/roof.lua": "second"},
-    "strange": {"BlurAddOns.ini": "Id=../../x", "lua/roof.lua": "strange"},
+    "second gtr": {"BlurAddOns.json": '{"addon": {"id": "GTR"}}', "lua/roof.lua": "second"},
+    "strange": {"BlurAddOns.json": '{"addon": {"id": "../../x"}}', "lua/roof.lua": "strange"},
 }
 AS_FILE = ("Nissan GT-R (R35)", "door pack")
 BASE = {"roof.lua": "my roof", "lib/maths.lua": "my maths", "lib/helper.lua": "beside my maths", "_doors.lua": "switched off", "chiron/roof.lua": "in the way", "chiron/mine.lua": "my own in there"}

@@ -10,6 +10,7 @@ result in the game each time.
 - [Step 4: Change the values](#step-4-change-the-values)
 - [Step 5: Change the pictures](#step-5-change-the-pictures)
 - [Step 6: Change the 3D model](#step-6-change-the-3d-model)
+- [Exhausts](#exhausts)
 - [Step 7: Change the sound](#step-7-change-the-sound)
 - [Step 8: Add more functions](#step-8-add-more-functions)
 - [Step 9: Give the car to other persons](#step-9-give-the-car-to-other-persons)
@@ -21,8 +22,8 @@ result in the game each time.
 | --- | --- | --- |
 | [BlurAddOns](../README.md) | Puts the car into the game. | all steps |
 | [26Viewer](https://github.com/C6G3/26Viewer) | Makes the add-on, and changes its tables, pictures and sounds. | all steps |
-| [Blender](https://www.blender.org) with the [add-on for Blur](https://github.com/C6G3/Blender-Blur-Import-export) | Changes the 3D model. | step 6 |
-| A text editor, for example Notepad | Changes `.ini` and `.lua` files. | step 8 |
+| [Blender](https://www.blender.org) with the [add-on for Blur](https://github.com/C6G3/Blur-Model-Tools) | Changes the 3D model. | step 6 |
+| A text editor, for example Notepad | Changes `.json` and `.lua` files. | step 8 |
 | [BlurScriptHook](https://github.com/C6G3/BlurScriptHook) | Contains all plugins for step 8. | step 8 |
 
 ## Step 1: Make the add-on
@@ -33,8 +34,9 @@ result in the game each time.
 4. Open the page **New Add-on**.
 5. Write the name of your car into **Name**.
 6. Select a car in **Base model**.
-7. Make sure that **A folder** is selected.
-8. Click **Create**.
+7. If you want, change the picture for the menu: its type, its paint and its reflections. For no reflections, select **None**.
+8. Make sure that **A folder** is selected.
+9. Click **Create**.
 
 ![The page New Add-on in 26Viewer](new%20add-on.png)
 
@@ -48,7 +50,8 @@ important. Then you have less work in the subsequent steps.
 1. Start Blur.
 2. Go to the showroom.
 3. Select the class of the car from step 1. Your car is in the list with its new name.
-4. Start a race with your car.
+4. Start a race with your car. If your car is not in the list of an event, the event is for a different class. To see your car in all events, set `any_event` to `true` in
+   [the settings of the plugin](../README.md#settings).
 
 At this time, your car is a copy with a different name. Do this step again after each change.
 
@@ -61,17 +64,19 @@ The names of the files are the name of your car in small letters, with `_` for a
 | `my_car.bin` | the class, the bars and the speed in the menu, the wheels, the hinges and the exhausts | [step 4](#step-4-change-the-values) |
 | `my_car handling.bin` | how the car drives: mass, engine, gears, tires and suspension | step 4 |
 | `my_car look.bin` | the color of the car and the properties of its glass | step 4 |
-| `my_car flares.bin` | the glow around its lamps | step 4, and [How flares work](https://github.com/C6G3/Blender-Blur-Import-export/blob/main/BLUR_MATERIALS.md#how-flares-work) |
+| `my_car flares.bin` | the flares: the star or the glow around a lamp that is on | step 4, and [How flares work](https://github.com/C6G3/Blur-Model-Tools/blob/main/docs/MATERIALS.md#how-flares-work) |
 | `loc\my_car.loc` | the name of the car and the name of its manufacturer | step 4 |
 | `ui\data\my_car.bpr` | the picture for the menus and the logo | [step 5](#step-5-change-the-pictures) |
 | `models\vehicles\my_car.model` | the 3D model | [step 6](#step-6-change-the-3d-model) |
 | `models\vehicles\wheels\my_car.model` | the 3D model of the rims | step 6 |
 | `audio` | sounds | [step 7](#step-7-change-the-sound) |
 | `animations`, `lua`, `BlurCef` | animations, scripts and web pages | [step 8](#step-8-add-more-functions) |
-| `BlurAddOns.ini` | the name in the tree, the local network, mirrors and lights | [The settings of an add-on](ADD-ON-SETTINGS.md) |
-| `BlurTriggers.ini`, `BlurCef.ini`, `BlurAdvancedCamera.ini` | the settings for the other plugins | step 8 |
+| `cookies` | your pictures for the light of the lamps on the road. Make this folder when it is necessary. | [Flares and cookies](LIGHTS-AND-SIREN.md#flares-and-cookies) |
+| `BlurAddOns.json` | the permanent name of the add-on, the local network, all lamps, the horn, the siren, mirrors and the hands of the driver | [The settings of an add-on](ADD-ON-SETTINGS.md) |
+| `BlurTriggers.json`, `BlurCef.json`, `BlurAdvancedCamera.json` | the settings for the other plugins | step 8 |
 
-The add-on also contains the file `README.txt`. It describes each file and the most important values.
+The add-on also contains the file `README.txt`. It describes each file and the most important values. The top of each `.json` file describes its names in one line each, and shows you the
+guide with examples.
 
 ## Step 4: Change the values
 
@@ -84,22 +89,30 @@ A `.bin` file or a `.loc` file contains values. 26Viewer shows them as text, for
 5. Press **Ctrl+S**, and click **Save**.
 6. Start the game again, and look at the result.
 
-These values are a good start. The limits show the lowest and the highest value in the cars of the game:
+How the car drives has a guide of its own: [How your car drives](HANDLING.md). It tells you which values you can change, and in which sequence.
+
+These are the other important values. The limits show the lowest and the highest value in the cars of the game:
 
 | Value | File | Function | Limits |
 | --- | --- | --- | --- |
-| `mass` | `handling.bin` | the mass of the car, in kg | 660 to 2500 |
-| `limiterRPM` | `handling.bin` | the maximum speed of the engine, in revolutions each minute | 4500 to 14000 |
-| `topGear` | `handling.bin` | the number of gears | 3 to 7 |
-| `finalRatio` | `handling.bin` | a larger number gives more acceleration and less maximum speed | 2.1 to 5 |
-| `transverseGripScale` | `handling.bin` | how much the tires hold the car in a turn | 0.97 to 1.2 |
-| `springStiffness` | `handling.bin` | how hard the springs are | 0.72 to 1.8 |
-| `UiMaxSpeed` | `my_car.bin` | the maximum speed that the menu shows, in mph. It does not change how the car drives. | 145 to 246 |
-| `UiSpeed`, `UiAcceleration`, `UiStability`, `UiDifficulty` | `my_car.bin` | the bars in the menu. They do not change how the car drives. | 1 to 10 |
-| `UiGrip`, `UiStrength` | `my_car.bin` | the other bars in the menu | 1 to 5 |
+| `class` | `my_car.bin` | the list in the showroom that contains the car. `A` is the fastest class. | `A`, `B`, `C` or `D` |
+| `DriverOffset` | `my_car.bin` | moves the driver from the usual seat, in meters: right, up, forward | -0.4 to 0.55 |
+| `colours` | `my_car look.bin` | the color of the car: red, green and blue. The first color is for surfaces that point to you, and the last color is for surfaces that you see from the side. | 0 to 1 |
+| `minAlpha`, `maxAlpha` | `my_car look.bin` | how dark the glass is from the front, and from the side. `0` is fully clear. | 0.1 to 1 |
+| `size`, `intensity` | `my_car flares.bin` | the dimensions and the brightness of a flare | `size`: 0.005 to 2. `intensity`: 0.25 to 5 |
+| `AmaxChaseParam` | `my_car.bin` | the camera behind the car: [The normal camera of the game](https://github.com/C6G3/BlurAdvancedCamera/blob/main/docs/MODDING.md#the-normal-camera-of-the-game) | |
+| `ADDON_MODEL_…`, `ADDON_MAKER_…` | `loc\my_car.loc` | the name of the car and the name of its manufacturer, in five languages | |
 
 > [!CAUTION]
 > Stay between these limits first. With values far from them, you possibly cannot drive the car.
+
+**The color of the car:** the numbers in `colours` are light, and not the numbers of a color in a picture. To change a color from a picture, divide each of its three numbers by 255, and raise
+the result to the power of 2.2. For example, the light blue `#1DB6FF` has the numbers 29, 182 and 255. In `colours`, this is 0.008, 0.48 and 1.
+
+- A metallic paint of the game has three colors. The first is your color. The second is 0.4 to 0.5 of it, and the third is 0.75 to 0.8 of it.
+- Look at the color in a race. In the evening light of many tracks, a color is darker and more blue.
+
+The file `README.txt` in your add-on shows more values, for example for the engine, the wheels, the hinges and the exhausts.
 
 ## Step 5: Change the pictures
 
@@ -117,23 +130,77 @@ These values are a good start. The limits show the lowest and the highest value 
 5. Click **Replace…**, and select your `.png` file.
 6. Click **Import**.
 
-**Tools → Addon Tools → Showroom** can make the picture of the car from its 3D model.
+**Tools → Addon Tools → Showroom** can make the picture of the car from its 3D model. Do this after you change the 3D model.
 
 ## Step 6: Change the 3D model
 
-The [add-on for Blender](https://github.com/C6G3/Blender-Blur-Import-export) opens the 3D model of your car, and saves it again. A guide for this step will come
-later. These pages tell you more:
+The [add-on for Blender](https://github.com/C6G3/Blur-Model-Tools) opens the 3D model of your car, and saves it again. These guides
+show you the steps:
 
-| Page | Subject |
+| Guide | Subject |
 | --- | --- |
-| [Parts](https://github.com/C6G3/Blender-Blur-Import-export/blob/main/docs/PARTS.md) | the names of the parts and what each part does |
-| [Materials](https://github.com/C6G3/Blender-Blur-Import-export/blob/main/BLUR_MATERIALS.md) | paint, glass, lamps, flares and displays |
+| [Make your own car](https://github.com/C6G3/Blur-Model-Tools/blob/main/docs/GO-KART.md) | a new 3D model as a replacement for the car that you copied. The example is a go-kart, with pictures. |
+| [Parts](https://github.com/C6G3/Blur-Model-Tools/blob/main/docs/PARTS.md) | the names of the parts and what each part does |
+| [Materials](https://github.com/C6G3/Blur-Model-Tools/blob/main/docs/MATERIALS.md) | paint, glass, lamps, flares and displays |
+| [How damage works](https://github.com/C6G3/Blur-Model-Tools/blob/main/docs/DAMAGE.md) | bumpers and doors that hang loose, panels that bend, glass that breaks |
+
+## Exhausts
+
+An exhaust has two parts, and they do not know each other:
+
+| Part | Where it is | What it does |
+| --- | --- | --- |
+| the pipe | In the 3D model: a part with the name `e_Exhaust_Left`, `e_Exhaust_Right` or `e_Exhaust_Centre`. | You see it. It is only a shape. |
+| the flame | In `my_car.bin`: an item in the list `exhaustEmitters`. | The game shows a flame at this position each time the exhaust makes a bang in the sound of the engine. |
+
+Thus, if you make new pipes in the 3D model, change the list also. If you do not, the flames come out where the base model has its pipes. The game has no smoke for exhausts.
+
+**Find the position.** In Blender, find the position of the opening of each pipe:
+[Find a position](https://github.com/C6G3/Blur-Model-Tools/blob/main/docs/PARTS.md#find-a-position). Then move it approximately 0.02 meters into the pipe. The flame then starts in the pipe, and not in
+front of it.
+
+**Write the position into the list.** Open `my_car.bin` in 26Viewer, as in [step 4](#step-4-change-the-values), and find `exhaustEmitters`. This is a car with one pipe at the rear, left, and one pipe
+at the right side:
+
+```text
+exhaustEmitters = [
+    AmaxExhaustEmitter {
+        exhaust = Left1
+        position = Vec3 { vx = -0.41, vy = -0.06, vz = -2.11 }
+        direction = Vec3 { vx = 0, vy = 0, vz = 0 }
+    }
+    AmaxExhaustEmitter {
+        exhaust = Right1
+        position = Vec3 { vx = 0.92, vy = -0.16, vz = -0.74 }
+        direction = Vec3 { vx = -1, vy = 0, vz = 0 }
+    }
+]
+```
+
+| Item | Function |
+| --- | --- |
+| `exhaust` | The name of the pipe. Only `Left1`, `Left2`, `Right1` and `Right2` are possible. Use each name only one time. Thus a car has a maximum of four flames. |
+| `position` | The opening of the pipe, in meters from the center of the car: right, up, forward. |
+| `direction` | The direction **from the opening into the pipe**: right, up, forward. The flame goes in the opposite direction. The length is not important. |
+
+| The pipe points | `direction` |
+| --- | --- |
+| to the rear | `0, 0, 0` |
+| to the left side | `1, 0, 0` |
+| to the right side | `-1, 0, 0` |
+| to the left side and to the rear | `1, 0, 1` |
+| up | `0, -1, 0` |
+
+- **Fewer pipes:** delete the full item, from `AmaxExhaustEmitter {` to its `}`.
+- **No pipe:** write `exhaustEmitters = []`.
+- **More pipes:** copy an item, and give it a different name.
+- **A wide opening, or two pipes side by side:** use two items, for example `Left1` and `Left2`, with approximately 0.1 meters between them.
 
 ## Step 7: Change the sound
 
 | Sound | How to change it |
 | --- | --- |
-| the engine in the showroom | Replace `audio\showroom.wav` with your own `.wav` file. Use the same name. |
+| the engine in the showroom | In 26Viewer, click **Tools → Addon Tools → Showroom**, and select a value in **Rev**. **Recording of the game** is the sound that the game has for this car. All other values make a new sound from the engine of the car. As an alternative, replace `audio\showroom.wav` with your own `.wav` file of the same name. |
 | the engine in a race | It is the engine of the base model from [step 1](#step-1-make-the-add-on). Select a base model that has the correct engine sound. |
 | doors, buttons and motors | Put `.wav` files into the folder `audio`. Step 8 shows how to play them. |
 
@@ -145,11 +212,12 @@ Each function has its own plugin and its own guide:
 
 | You want | Plugin | Guide |
 | --- | --- | --- |
+| indicators, high beams, light on the road, underglow, a horn, a siren | BlurAddOns | [Indicators, lights, horn and siren](LIGHTS-AND-SIREN.md) |
 | a different position to open the doors, a button in the cabin, a roof that opens | BlurTriggers | [Triggers](https://github.com/C6G3/BlurTriggers/blob/main/docs/MODDING.md) |
 | a script that runs while you drive the car | BlurScriptHook | [Scripts](https://github.com/C6G3/BlurScriptHook/blob/main/docs/MODDING.md) |
 | a dashboard that shows the speed, a map or the song | BlurCef | [Web pages](https://github.com/C6G3/BlurCEF/blob/main/docs/MODDING.md) |
 | the correct position of the eyes of the driver | BlurAdvancedCamera | [Cameras](https://github.com/C6G3/BlurAdvancedCamera/blob/main/docs/MODDING.md) |
-| mirrors, lights in the cabin, a needle that turns | BlurAddOns | [The settings of an add-on](ADD-ON-SETTINGS.md) |
+| mirrors, lights in the cabin, paddles for the gears, a needle that turns | BlurAddOns | [The settings of an add-on](ADD-ON-SETTINGS.md) |
 | a file of a different add-on | BlurAddOns | [Shared files](SHARED-FILES.md) |
 
 None of these plugins is necessary to drive the car. A player who does not have a plugin only does not have its function.
@@ -169,7 +237,9 @@ If other add-ons use files of your car, give it a permanent name first: [The nam
 | What you see | What you do |
 | --- | --- |
 | The car is not in the showroom. | Open `[game folder]\scripts\BlurAddOns.log`. It tells you the cause. |
+| The car is in the showroom, but not in the list of an event. | The event is for a different class. Set `any_event` to `true` in [the settings of the plugin](../README.md#settings). |
 | The game stops when it loads. | Put the character `_` at the start of the name of the folder. The car is then off. Do the last change again with a different value. |
 | The car has a silhouette of a different car in the menu. | Do [step 5](#step-5-change-the-pictures). |
 | A door does not open. | Make sure that the 3D model has a part with the name `e_door_left` or `e_door_right`. |
-| A lamp does not come on. | Make sure that the name of the lamp is correct: [How lights work](https://github.com/C6G3/Blender-Blur-Import-export/blob/main/BLUR_MATERIALS.md#how-lights-work). |
+| The flames come out next to the exhaust. | Change the list `exhaustEmitters`: [Exhausts](#exhausts). |
+| A lamp does not come on. | Make sure that the name of the lamp is correct: [The names of the lamps](LIGHTS-AND-SIREN.md#the-names-of-the-lamps). |

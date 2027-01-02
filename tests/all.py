@@ -16,9 +16,9 @@ def main():
         sys.exit(__doc__)
     game, tests = sys.argv[1], PROJECT / "tests"
     results = {
-        "the places of the cameras": subprocess.run([PROJECT / "build/tests/Release/camera_test.exe"]).returncode,
-        "the sound in the showroom": subprocess.run([PROJECT / "build/tests/Release/rev_test.exe"]).returncode,
-        "lamps and shared values": subprocess.run([PROJECT / "build/tests/Release/lights_test.exe"]).returncode,
+        "files with settings": subprocess.run([PROJECT / "build/tests/Release/settings_test.exe"]).returncode,
+        "files with sounds": subprocess.run([PROJECT / "build/tests/Release/sounds_test.exe"]).returncode,
+        "lamps, sirens and shared values": subprocess.run([sys.executable, tests / "lights.py", game]).returncode,
     }
     results["the files that all share"] = subprocess.run([sys.executable, tests / "files.py", game]).returncode
     with tempfile.TemporaryDirectory(dir=PROJECT / "build") as folder:

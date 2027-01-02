@@ -26,7 +26,7 @@ std::string shortText(const Hash& hash);
 
 /// A file that comes after the package.
 struct LateFile {
-    std::string name; ///< models\vehicles\chiron.model
+    std::string name; ///< models\vehicles\roadster.model
     std::uint32_t size = 0;
     Hash hash{};
 };

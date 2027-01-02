@@ -1,40 +1,15 @@
 #include "CarState.hpp"
 
-#include "Hook.hpp"
-#include "game/Addresses.hpp"
+#include "Math.hpp"
 
 #include <algorithm>
-#include <atomic>
 #include <cmath>
+#include <cstdint>
 
 namespace addon {
 namespace {
 
-constexpr int kHealth = 0; ///< what the screen hears about: how many points are left
-std::atomic<int> g_points = 0, g_all = 0; ///< a car begins a race with all of them
-
-int(__fastcall* g_tellScreen)(void*, void*, int, int, const int*) = nullptr;
-
-int __fastcall onTellScreen(void* screen, void* unused, int what, int player, const int* number)
-{
-    if (what == kHealth && player == 0 && number != nullptr) {
-        g_points = std::max(*number, 0);
-        g_all = std::max(g_all.load(), g_points.load());
-    }
-    return g_tellScreen(screen, unused, what, player, number);
-}
-
-/// How big a wheel is on the road. The tyre's box around it says it.
-float radiusOf(const blur::CarParts& car)
-{
-    constexpr int kTyre = 2, kUsualPlace = 1;
-    constexpr float kUsual = 0.35f;
-    const blur::Part& tyre = car.parts[kTyre].places[kUsualPlace];
-    if (tyre.element == nullptr)
-        return kUsual;
-    const float radius = (tyre.element->high.y - tyre.element->low.y) / 2;
-    return radius > 0.15f && radius < 1 ? radius : kUsual;
-}
+std::uint32_t g_most = 0; ///< points that the car had at the beginning of the race
 
 /// Real ones, too, stay on for a moment. Otherwise nobody could see them.
 class Lasting {
@@ -50,46 +25,53 @@ private:
     float m_left = 0;
 };
 
+float share(float part, float whole) { return std::abs(whole) > 1e-6f ? part / whole : 0; }
+
+/// How far a wheel may spin until the game steps in, the way the game works it out.
+float mostSpinOf(const blur::Turning& wheel, const blur::Body& body, const blur::Handling& handling, const blur::Tyres& tyres)
+{
+    constexpr float kMilesPerHour = 0.447f; // in metres per second
+    const float beyond = std::max(std::abs(share(wheel.slipSideways, tyres.sideways)) - 1, 0.0f), sideways = std::min(share(beyond * beyond, handling.mostSideways * handling.mostSideways), 1.0f);
+    const float until = handling.untilSpeed * kMilesPerHour, slow = (until - length(body.velocity)) * blur::memoryAt<const float>(blur::address::kSpinWhenSlow) / (until + 1);
+    return std::min(handling.mostSpin * std::sqrt(1 - sideways) * std::max(slow, 1.0f), body.mostSpin);
+}
+
 } // namespace
 
 Aids aidsOf(const blur::Vehicle& vehicle, float seconds)
 {
     constexpr int kWheels = 4;
-    constexpr float kSlowest = 1.5f;             // metres per second: below that, every wheel seems to slip
-    constexpr float kSpins = 1.2f, kLocks = 0.92f; // times as fast as the road passes by
-    constexpr float kPressed = 0.3f;             // of a pedal
+    constexpr float kPressed = 0.05f;                   // of a pedal
     constexpr float kFastEnough = 6, kSideways = 0.12f; // metres per second, and radians: seven degrees
     static Lasting s_spinning, s_sliding, s_locking;
 
     const blur::CarParts& car = *blur::partsOf(vehicle);
-    const float ahead = dot(car.velocity, car.frame.forward), aside = dot(car.velocity, car.frame.right);
-    float fastest = 1, slowest = 1;
-    if (vehicle.wheels != nullptr && std::abs(ahead) > kSlowest && car.isOnTheGround) {
-        const float radius = radiusOf(car);
-        for (int i = 0; i < kWheels; ++i) {
-            const blur::Turning* const wheel = vehicle.wheels[i].turning;
-            const float share = wheel != nullptr ? wheel->speed * radius / ahead : 1;
-            if (!std::isfinite(share))
-                continue;
-            fastest = std::max(fastest, share);
-            slowest = std::min(slowest, share);
-        }
+    bool isSpinning = false, isLocking = false;
+    for (int i = 0; vehicle.wheels != nullptr && i < kWheels; ++i) {
+        const blur::Turning* const wheel = vehicle.wheels[i].turning;
+        const blur::Body* const body = wheel != nullptr && wheel->isOnTheGround ? wheel->body : nullptr;
+        const blur::Handling* const handling = body != nullptr ? body->handling : nullptr;
+        if (handling == nullptr)
+            continue;
+        const blur::Tyres& tyres = handling->axles[wheel->number > 1 ? 1 : 0];
+        const float slower = share(wheel->slipAlong, tyres.along);
+        isLocking = isLocking || (body->hasAntiLock && slower > 1);
+        isSpinning = isSpinning || (body->hasTractionControl && wheel->isDriven && -slower > mostSpinOf(*wheel, *body, *handling, tyres));
     }
-    Aids aids;
-    aids.isSpinning = s_spinning.update(car.throttle > kPressed && fastest > kSpins, seconds);
-    aids.isLocking = s_locking.update(car.brake > kPressed && slowest < kLocks, seconds);
-    aids.isSliding = s_sliding.update(car.isOnTheGround && ahead > kFastEnough && std::abs(aside) > ahead * kSideways, seconds);
-    return aids;
+    const float ahead = dot(car.velocity, car.frame.forward), aside = dot(car.velocity, car.frame.right);
+    return {.isSpinning = s_spinning.update(isSpinning && car.throttle > kPressed, seconds),
+            .isLocking = s_locking.update(isLocking && car.brake > kPressed, seconds),
+            .isSliding = s_sliding.update(car.isOnTheGround && ahead > kFastEnough && std::abs(aside) > ahead * kSideways, seconds)};
 }
 
-float healthOfOwnCar()
+float healthOf(const blur::Vehicle& vehicle)
 {
-    const int all = g_all;
-    return all > 0 ? static_cast<float>(g_points) / static_cast<float>(all) : 1;
+    g_most = std::max(g_most, vehicle.health);
+    return g_most > 0 ? static_cast<float>(vehicle.health) / static_cast<float>(g_most) : 1;
 }
 
-void forgetHealth() { g_points = g_all = 0; }
+int smokeOf(const blur::Vehicle& vehicle) { return vehicle.thickSmoke != 0 ? 2 : vehicle.thinSmoke != 0 ? 1 : 0; }
 
-bool hookCarState() { return hook(blur::address::kTellScreen, &onTellScreen, g_tellScreen); }
+void forgetHealth() { g_most = 0; }
 
 } // namespace addon

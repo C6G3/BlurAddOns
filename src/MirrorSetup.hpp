@@ -1,18 +1,19 @@
 #pragma once
-// What the mirrors of a car show, as its BlurAddOns.ini says it:
+// What the mirrors of a car show, as the group "mirrors" in its BlurAddOns.json says it:
 //
-//   [Mirror Left]
-//   Texture=chiron_mirror_left      the picture of the 3D model on this glass
-//   Look=-13 1                      where one looks in it, in degrees from straight back: to the right and up
-//   See=22 14                       how much one sees in it, in degrees: across and up and down
-//   Brightness=1                    1 is as bright as the world
+//   "Left": {
+//       "texture": "roadster_mirror_left",  the picture of the 3D model on this glass
+//       "look": [-13, 1],                 where one looks in it, in degrees from straight back: to the right and up
+//       "see": [22, 14],                  how much one sees in it, in degrees: across and up and down
+//       "brightness": 1                   1 is as bright as the world
+//   }
 //
 // The game draws only one picture of what is behind the car; every mirror gets its part of it. Everything here is worked out from numbers;
 // Mirrors.cpp puts it into the running game.
 
-#include <functional>
+#include "SettingsTree.hpp"
+
 #include <string>
-#include <string_view>
 #include <vector>
 
 namespace addon {
@@ -27,8 +28,8 @@ struct MirrorSetup {
     friend bool operator==(const MirrorSetup&, const MirrorSetup&) = default;
 };
 
-/// All mirrors in the text of an .ini file. What is wrong in there goes to `complain`, and that mirror is left out.
-std::vector<MirrorSetup> mirrorsIn(std::string_view ini, const std::function<void(const std::string&)>& complain);
+/// All mirrors of that group. What makes no sense is told by the group, and a mirror without a texture is left out.
+std::vector<MirrorSetup> mirrorsIn(settings::Group all);
 
 /// A part of a picture: 0 to 1 from its upper left corner.
 struct Cutting {

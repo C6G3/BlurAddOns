@@ -2,13 +2,11 @@
 
 #include "Device.hpp"
 #include "Guard.hpp"
-#include "LightSetup.hpp"
 #include "Log.hpp"
 #include "OwnSettings.hpp"
+#include "SettingsTree.hpp"
 #include "ShaderPatch.hpp"
-#include "Text.hpp"
 #include "game/Player.hpp"
-#include "game/Textures.hpp"
 
 #include <windows.h>
 
@@ -17,7 +15,6 @@
 
 #include <algorithm>
 #include <array>
-#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <iterator>
@@ -37,24 +34,14 @@ struct Light {
     int car;
     LightSetup setup;
     bool isOn;
-    float shown; ///< 0 is off, 1 is on, and it takes a moment from one to the other
+    float shown;              ///< 0 is off, 1 is on, and it takes a moment from one to the other
+    std::optional<Vec3> lamp; ///< where its lamp is in the car, when the 3D model has one
 
     /// How much of its light there is. Eyes find it even that way.
     float strength() const { return shown * shown; }
 };
-std::mutex g_mutex; ///< the game reads 3D models on a thread of its own, and a script may switch a light at any time
+std::mutex g_mutex; ///< a script may switch a light at any time
 std::vector<Light> g_lights;
-
-/// A lamp that one can see: its picture in the 3D model. Looked through thousands of times per picture, so nobody waits for these.
-struct Lens {
-    std::atomic<IDirect3DBaseTexture9*> lit = nullptr;   ///< the picture of the 3D model. Kept: so nothing else gets its address
-    std::atomic<IDirect3DBaseTexture9*> unlit = nullptr; ///< what is drawn in its place while it is off: one colour, and nothing of it glows
-    std::atomic<float> glow = 0;                         ///< 0: it is off
-    int car = 0;                                         ///< with g_mutex, as all below
-    std::string texture;
-    Colour off{};
-};
-std::array<Lens, 16> g_lenses;
 
 // What is below belongs to the thread that draws.
 
@@ -75,53 +62,7 @@ struct Shaders {
 std::array<std::unordered_map<IDirect3DPixelShader9*, Shaders>, kMostLamps> g_shaders; ///< with one lamp, with two, and so on: each costs some time
 bool g_isBroken = false;
 
-/// A 3D model has been read. When one of its pictures is that of a lamp, its place is noted.
-void meetLens(const blur::Texture& texture)
-{
-    const std::string_view name = texture.name.get();
-    const std::lock_guard lock(g_mutex);
-    const auto light = std::ranges::find(g_lights, name, [](const Light& one) { return std::string_view(one.setup.texture); });
-    if (name.empty() || light == g_lights.end())
-        return;
-    auto lens = std::ranges::find(g_lenses, name, [](const Lens& one) { return std::string_view(one.texture); });
-    if (lens == g_lenses.end())
-        lens = std::ranges::find_if(g_lenses, [](const Lens& one) { return one.texture.empty(); });
-    if (lens == g_lenses.end()) {
-        warning("There are more than {} lamps. \"{}\" always looks as in the 3D model.", g_lenses.size(), name);
-        return;
-    }
-    lens->car = light->car;
-    lens->texture = name;
-    texture.picture->AddRef();
-    if (IDirect3DBaseTexture9* const before = lens->lit.exchange(texture.picture))
-        before->Release();
-}
-
-bool findLens(IDirect3DBaseTexture9* picture, Instead& instead)
-{
-    for (const Lens& lens : g_lenses) {
-        if (lens.lit.load(std::memory_order_relaxed) != picture)
-            continue;
-        const float glow = lens.glow.load(std::memory_order_relaxed);
-        IDirect3DBaseTexture9* const unlit = lens.unlit.load(std::memory_order_relaxed);
-        instead = glow > 0 || unlit == nullptr ? Instead{picture, glow} : Instead{unlit, 1};
-        return true;
-    }
-    return false;
-}
-
-/// A picture of one colour. Its fourth number says how much of it glows: nothing. So the light of the cabin falls on it, as on any other thing.
-ComPtr<IDirect3DTexture9> plainPicture(IDirect3DDevice9& graphics, const Colour& colour)
-{
-    ComPtr<IDirect3DTexture9> made;
-    D3DLOCKED_RECT memory{};
-    if (FAILED(graphics.CreateTexture(1, 1, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &made, nullptr)) || FAILED(made->LockRect(0, &memory, nullptr, 0)))
-        return nullptr;
-    const auto byte = [](float value) { return static_cast<BYTE>(std::lround(std::clamp(value, 0.0f, 1.0f) * 255)); };
-    *static_cast<D3DCOLOR*>(memory.pBits) = D3DCOLOR_ARGB(0, byte(colour[0]), byte(colour[1]), byte(colour[2]));
-    made->UnlockRect(0);
-    return made;
-}
+bool isCalled(const Light& light, int car, std::string_view name) { return light.car == car && settings::lettersOf(light.setup.name) == settings::lettersOf(name); }
 
 /// The copy with lamps, or null. The first time it has to be made.
 IDirect3DPixelShader9* litShader(IDirect3DDevice9& graphics, IDirect3DPixelShader9& shader)
@@ -185,8 +126,8 @@ IDirect3DPixelShader9* shade(IDirect3DDevice9& graphics, IDirect3DPixelShader9* 
     return chosen;
 }
 
-/// Every light on its way comes a bit further, and every lamp glows as much as its light is on.
-void burn(IDirect3DDevice9& graphics, int car)
+/// Every light on its way comes a bit further.
+void burn(int car)
 {
     static ULONGLONG last = GetTickCount64();
     const ULONGLONG now = GetTickCount64();
@@ -200,43 +141,62 @@ void burn(IDirect3DDevice9& graphics, int car)
     for (Light& light : g_lights) {
         const float step = light.setup.fade > 0 ? seconds / light.setup.fade : 1;
         light.shown = light.isOn ? std::min(light.shown + step, 1.0f) : std::max(light.shown - step, 0.0f);
-        if (light.car == car && light.shown > 0 && light.setup.reach > 0 && g_shining.lights.size() < kMostLamps)
-            g_shining.lights.push_back(light);
-    }
-    for (Lens& lens : g_lenses) {
-        const auto light = std::ranges::find_if(g_lights, [&lens](const Light& one) { return one.car == lens.car && one.setup.texture == lens.texture; });
-        if (lens.lit == nullptr || light == g_lights.end())
+        if (light.car != car || light.shown <= 0 || light.setup.reach <= 0 || g_shining.lights.size() == kMostLamps)
             continue;
-        lens.glow = light->setup.brightness * light->strength();
-        if (lens.unlit == nullptr || lens.off != light->setup.off) {
-            lens.off = light->setup.off;
-            if (IDirect3DBaseTexture9* const before = lens.unlit.exchange(plainPicture(graphics, lens.off).Detach()))
-                before->Release();
-        }
+        constexpr float kInFront = 0.01f; // metres from its lamp towards what it is aimed at: so it doesn't shine on what the lamp is in
+        Light& shining = g_shining.lights.emplace_back(light);
+        if (!light.setup.point && light.lamp)
+            shining.setup.point = *light.lamp + normalized(light.setup.towards - *light.lamp, {0, -1, 0}) * kInFront;
     }
 }
 
 } // namespace
 
-void rememberLights(int car, std::string_view ini)
+void rememberLights(int car, std::vector<LightSetup> setups)
 {
-    std::vector<LightSetup> setups = lightsIn(ini, [car](const std::string& problem) { warning("BlurAddOns.ini of car {}: {}.", car, problem); });
     const std::lock_guard lock(g_mutex);
     std::vector<Light> lights;
     for (LightSetup& setup : setups) {
-        const auto known = std::ranges::find_if(g_lights, [&](const Light& one) { return one.car == car && one.setup.name == setup.name; });
-        const bool isOn = known != g_lights.end() ? known->isOn : setup.isOn;
-        const float shown = known != g_lights.end() ? known->shown : isOn ? 1.0f : 0.0f;
-        lights.push_back({car, std::move(setup), isOn, shown});
+        const auto known = std::ranges::find_if(g_lights, [&](const Light& one) { return isCalled(one, car, setup.name); });
+        if (known != g_lights.end()) {
+            lights.push_back({car, std::move(setup), known->isOn, known->shown, known->lamp});
+            g_lights.erase(known);
+        } else {
+            const bool isOn = setup.isOn;
+            lights.push_back({car, std::move(setup), isOn, isOn ? 1.0f : 0.0f, std::nullopt});
+        }
     }
+    for (Light& light : g_lights) // a lamp of which they say nothing, or no longer
+        if (light.car == car && light.lamp)
+            lights.push_back({car, {.name = light.setup.name}, light.isOn, light.shown, light.lamp});
     std::erase_if(g_lights, [car](const Light& one) { return one.car == car; });
     std::ranges::move(lights, std::back_inserter(g_lights));
+}
+
+float cabinLamp(int car, std::string_view name, const Vec3& place)
+{
+    const std::lock_guard lock(g_mutex);
+    auto light = std::ranges::find_if(g_lights, [&](const Light& one) { return isCalled(one, car, name); });
+    if (light == g_lights.end())
+        light = g_lights.insert(light, {car, {.name = std::string(name)}, false, 0, place});
+    light->lamp = place;
+    return light->setup.brightness * light->strength();
+}
+
+std::vector<std::string> lightsThatNeedLamp(int car)
+{
+    const std::lock_guard lock(g_mutex);
+    std::vector<std::string> names;
+    for (const Light& light : g_lights)
+        if (light.car == car && light.setup.reach <= 0)
+            names.push_back(light.setup.name);
+    return names;
 }
 
 int switchLight(int car, std::string_view name, Switch how)
 {
     const std::lock_guard lock(g_mutex);
-    const auto light = std::ranges::find_if(g_lights, [&](const Light& one) { return one.car == car && compareNoCase(one.setup.name, name) == 0; });
+    const auto light = std::ranges::find_if(g_lights, [&](const Light& one) { return isCalled(one, car, name); });
     if (light == g_lights.end())
         return -1;
     if (how != Switch::Ask)
@@ -257,7 +217,7 @@ void updateLights()
             return;
         const blur::Feed* const feed = blur::firstFeed();
         const blur::Vehicle* const vehicle = feed != nullptr ? blur::vehicleOf(*feed) : nullptr;
-        burn(*graphics, vehicle != nullptr ? vehicle->number : 0);
+        burn(vehicle != nullptr ? vehicle->number : 0);
         if (vehicle != nullptr)
             readChangedSettings(vehicle->number);
     };
@@ -267,6 +227,6 @@ void updateLights()
     }
 }
 
-bool hookLights() { return watchDevice({&meetLens, &findLens, nullptr, &shade}); }
+bool hookLights() { return watchDevice({.shade = &shade}); }
 
 } // namespace addon

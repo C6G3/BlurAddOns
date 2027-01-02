@@ -4,7 +4,7 @@
 
 - a Lua script (BlurScriptHook)
 - an HTML page (BlurCef)
-- the file `BlurAddOns.ini` of an add-on
+- the file `BlurAddOns.json` of an add-on
 - a plugin in C++
 
 One of them writes a value, and all others can read it. Thus a script can calculate the pressure of a turbo, and a page can show it. The script and the
@@ -15,13 +15,13 @@ page do not have to know each other.
 - [Example 2: Make a new value and show it on a page](#example-2-make-a-new-value-and-show-it-on-a-page)
 - [Example 3: A button that sets the underglow to on or off](#example-3-a-button-that-sets-the-underglow-to-on-or-off)
 - [Example 4: A value that contains a table](#example-4-a-value-that-contains-a-table)
-- [Example 5: First values in BlurAddOns.ini](#example-5-first-values-in-bluraddonsini)
+- [Example 5: First values in BlurAddOns.json](#example-5-first-values-in-bluraddonsjson)
 - [Example 6: Your own plugin in C++](#example-6-your-own-plugin-in-c)
 - [All values of the plugin](#all-values-of-the-plugin)
 - [Rules](#rules)
 
-BlurAddOns contains the table. For Lua, [BlurScriptHook](https://github.com/C6G3/BlurScriptHook) 0.18 is also necessary. For HTML,
-[BlurCef](https://github.com/C6G3/BlurCEF) 0.4 is necessary.
+BlurAddOns contains the table. For Lua, [BlurScriptHook](https://github.com/C6G3/BlurScriptHook) is also necessary. For HTML,
+[BlurCef](https://github.com/C6G3/BlurCEF) is necessary.
 
 ## What you can do
 
@@ -108,16 +108,17 @@ page must know the value.
 Some values are switches. If you write them, the car changes. This button is in the cabin. It uses the plugin
 [BlurTriggers](https://github.com/C6G3/BlurTriggers).
 
-`BlurTriggers.ini` in your add-on:
+`BlurTriggers.json` in your add-on:
 
-```ini
-[Trigger Underglow]
-Point=0 0.45 0.62
-View=inside
-Reach=0.02
-Text=Underglow on
-Script=buttons.lua
-Function=underglow
+```json
+{
+    "triggers": {
+        "Underglow": {
+            "point": [0, 0.45, 0.62], "view": "inside", "reach": 0.02,
+            "text": "Underglow on", "script": "buttons.lua", "function": "underglow"
+        }
+    }
+}
 ```
 
 `lua\buttons.lua` in your add-on:
@@ -131,11 +132,12 @@ end
 
 | Item | Function |
 | --- | --- |
-| `Point=` | The position of the button in the car, in meters from the center of the car: right, up, forward. |
-| `View=inside` | The button is available only when you sit in the car. |
-| `Reach=0.02` | How near the pointer must be to the button, in meters. |
-| `Text=` | The text near the pointer. |
-| `Script=`, `Function=` | The script, and the function in it that a click runs. |
+| `"Underglow"` | The name of the trigger. It is your decision. |
+| `"point"` | The position of the button in the car, in meters from the center of the car: right, up, forward. |
+| `"view": "inside"` | The button is available only when you sit in the car. |
+| `"reach": 0.02` | How near the pointer must be to the button, in meters. |
+| `"text"` | The text near the pointer. |
+| `"script"`, `"function"` | The script, and the function in it that a click runs. |
 | [`electrics.toggle(name)`](https://c6g3.github.io/BlurScriptHook/#electrics.toggle) | Changes `true` to `false`, or `false` to `true`. It gives you the new value. |
 | [`car.label(trigger, text)`](https://c6g3.github.io/BlurScriptHook/#car.label) | Changes the text near the pointer. |
 
@@ -160,24 +162,25 @@ In a page, `electrics.values.roof.position` reads the same number. To change it 
 
 A function cannot be a value. Scripts get the functions of a different script with [`use()`](https://c6g3.github.io/BlurScriptHook/#use).
 
-## Example 5: First values in BlurAddOns.ini
+## Example 5: First values in BlurAddOns.json
 
-The part `[Values]` in the file `BlurAddOns.ini` of your add-on writes values at the moment when a player gets into the car:
+The group `values` in the file `BlurAddOns.json` of your add-on writes values at the moment when a player gets into the car:
 
-```ini
-[Values]
-beacon_speed=360
-theme=blue
-limits=[80, 120, 200]
+```json
+"values": {
+    "beacon_speed": 360,
+    "theme": "blue",
+    "limits": [80, 120, 200]
+}
 ```
 
-| Line | Function |
+| Item | Function |
 | --- | --- |
-| `beacon_speed=360` | A number. `true` and `false` are also possible. |
-| `theme=blue` | All other words are a text. |
-| `limits=[80, 120, 200]` | A list. Write lists and tables as in JSON. A table is `{"red": 1, "blue": 0}`. |
+| `"beacon_speed": 360` | A number. `true` and `false` are also possible. |
+| `"theme": "blue"` | A text, in quotation marks. |
+| `"limits": [80, 120, 200]` | A list. A table is also possible, for example `{ "red": 1, "blue": 0 }`. |
 
-Other parts of `BlurAddOns.ini` can use a value by its name. For example, a beacon can turn at the speed `beacon_speed`:
+Other groups of `BlurAddOns.json` can use a value by its name. For example, a beacon can turn at the speed `beacon_speed`:
 [A part that turns](LIGHTS-AND-SIREN.md#a-part-that-turns).
 
 ## Example 6: Your own plugin in C++
@@ -224,13 +227,17 @@ threads.
 | `g` | the forces on the car: a list with right, up, forward |
 | `place`, `heading` | the position in the world in meters, and the direction in degrees |
 | `health` | how much of the car is left: 1 is a new car, and 0 is a wreck |
+| `smoke` | the smoke of the engine: 0 is none, 1 is light smoke, and 2 is heavy smoke. It changes at the same moment as the smoke of the game. Use it for warning lamps. |
 | `abs_active` | `true` while you brake and a wheel turns too slowly |
 | `tc_active` | `true` while you accelerate and a wheel turns too fast (traction control) |
 | `esc_active` | `true` while the car slides to one side (stability control) |
 | `signal_left_lamp`, `signal_right_lamp` | `true` while the lamps of the indicator are bright |
+| `paddle_left`, `paddle_right` | how far the fingers of the driver pull the paddles behind the steering wheel, 0 to 1. See [How the driver changes the gear](ADD-ON-SETTINGS.md#how-the-driver-changes-the-gear). |
+| `siren_lamps` | a list with `true` or `false` for each pattern of the siren: `true` while its lamps are bright |
 | `seconds` | the time since you got into the car |
 
-The cars of Blur have no ABS, no traction control and no stability control. The plugin looks at the wheels, and tells you when these systems of a real car operate.
+Blur decreases the force of the brakes and of the engine when a wheel slips, but it does not show this to the player. The plugin looks at the wheels, and calculates
+these three values.
 
 ### Values that you can also write
 
@@ -238,13 +245,15 @@ The cars of Blur have no ABS, no traction control and no stability control. The 
 | --- | --- |
 | `signal_left`, `signal_right`, `hazard` | the indicators. Only one of them can be on. |
 | `headlights` | the low beams |
-| `high_beams` | the high beams. They are in the line `High Beam=` of `BlurAddOns.ini`. |
-| `fog_lights` | the fog lights: all parts `e_FogLight_…` that are not high beams |
-| `taillights` | the tail lights. The brake lights also operate when they are off. |
+| `high_beams` | the high beams. See [Headlights, low beams and high beams](LIGHTS-AND-SIREN.md#headlights-low-beams-and-high-beams). |
+| `high_beam_flash` | `true`: the high beams are on. `false`: they are as before. The key **M** does this. |
+| `fog_lights` | the fog lights: all parts `e_FogLight_…` |
+| `taillights` | the tail lights. They go on and off together with the low beams, until a script changes this value. The brake lights also operate when they are off. |
 | `underglow` | the light below the car |
-| `underglow_strength` | its brightness. `1` is usual. |
+| `underglow_strength` | its brightness, 0 to 10. `1` is usual. |
 | `underglow_colour` | its color: `"Paint"` for the color of the car, `"00A8FF"` as on web pages, or a list with red, green and blue from 0 to 1 |
-| `siren`, `horn` | the siren, and the horn |
+| `siren`, `horn` | the lamps of the siren, and the horn |
+| `siren_sound` | the sound of the siren: `1` is the first sound, `2` the second sound, and `0` is no sound. It does not change the lamps. See [Siren](LIGHTS-AND-SIREN.md#siren). |
 
 [Indicators, lights, horn and siren](LIGHTS-AND-SIREN.md) shows what these switches do.
 
@@ -252,15 +261,8 @@ The cars of Blur have no ABS, no traction control and no stability control. The 
 
 - If two scripts write the same value, all others get the last one.
 - If you write a value of the first table, Lua shows an error, and the value stays.
-- When you get into a different car, the table starts again. The part `[Values]` of the new car then writes its values.
+- When you get into a different car, the table starts again. The group `values` of the new car then writes its values.
 - The values are only on your PC. In a local network, the other players see your lamps and hear your horn, but they do not get your values.
 - A maximum of 4096 names is possible.
 
-## Related guides
-
-| Guide | Subject |
-| --- | --- |
-| [Indicators, lights, horn and siren](LIGHTS-AND-SIREN.md) | The switches of the car, and the parts that are necessary for them. |
-| [The settings of an add-on](ADD-ON-SETTINGS.md) | All parts of `BlurAddOns.ini`. |
-| [Write scripts](https://github.com/C6G3/BlurScriptHook/blob/main/docs/MODDING.md) | Lua for beginners in Blur. |
-| [Make web pages for the game](https://github.com/C6G3/BlurCEF/blob/main/docs/MODDING.md) | Displays and windows with HTML. |
+All guides for an add-on: [Make your own add-on](../README.md#make-your-own-add-on).

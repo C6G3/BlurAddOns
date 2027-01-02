@@ -1,6 +1,5 @@
 #include "AddOns.hpp"
 
-#include "Camera.hpp"
 #include "CarFiles.hpp"
 #include "Guard.hpp"
 #include "Hook.hpp"
@@ -156,7 +155,7 @@ void* fileSystem()
     return files;
 }
 
-/// Whether the game finds a file of this name: models\vehicles\chiron.model
+/// Whether the game finds a file of this name: models\vehicles\roadster.model
 bool gameHas(const std::string& file)
 {
     const GamePath path("/" + file);
@@ -401,11 +400,12 @@ std::shared_ptr<const FileTree> g_tree; ///< see fileTree(). Null: it has to be 
 std::vector<Base> g_bases;
 std::mutex g_treeMutex; ///< for these two. Whoever needs g_addOnsMutex as well takes that one first
 
-/// What is in a text file of the add-on. Nothing when it isn't there.
-std::string textIn(Source& source, std::string_view file)
+/// What its file says.
+OwnSettings settingsOf(Source& source, const std::string& addOn)
 {
-    const std::vector<char> text = source.readIfThere(file).value_or(std::vector<char>());
-    return {text.begin(), text.end()};
+    const std::optional<std::vector<char>> content = source.readIfThere(kSettingsFile);
+    const auto complain = [&addOn](const std::string& problem) { warning("Add-on {}: {}, {}.", addOn, kSettingsFile, problem); };
+    return ownSettingsIn(content ? std::optional(std::string(content->begin(), content->end())) : std::nullopt, complain).value_or(OwnSettings{});
 }
 
 /// What is in front of the first \ of every file: models, ui...
@@ -418,8 +418,8 @@ std::vector<std::string> foldersOf(const std::vector<std::string>& files)
     return folders;
 }
 
-/// Folders in an add-on that are for other plugins: BlurTriggers, BlurCef and BlurScriptHook. The game has no use for them.
-constexpr std::string_view kOfOthers[] = {"animations", "trigger sounds", "BlurCef", "lua"};
+/// Folders in an add-on that are for plugins: BlurTriggers, BlurCef, BlurScriptHook, and the pictures of RoadLights.hpp. The game has no use for them.
+constexpr std::string_view kOfOthers[] = {"animations", "trigger sounds", "BlurCef", "lua", "cookies"};
 
 /// Says what it puts into the folders that all share (FileTree.hpp).
 void tellShared(const AddOn& addOn, const std::vector<std::string>& files)
@@ -445,13 +445,12 @@ void load(const std::filesystem::path& place, std::vector<DataPack> packs, bool 
     AddOn addOn{.name = place.filename().string(), .place = place, .received = received};
     Database& database = addon::database();
     Source source(place);
-    const std::string old = textIn(source, "addon.ini"); // until 0.10 everything stood in there
-    const std::string own = textIn(source, "BlurAddOns.ini");
-    const std::string& ini = own.empty() ? old : own;
-    const std::string camera = textIn(source, "BlurAdvancedCamera.ini");
-    addOn.id = iniValue(ini, "Id");
-    addOn.standIn = iniValue(ini, "StandIn");
-    addOn.shared = iniValue(ini, "Share") != "0";
+    const OwnSettings own = settingsOf(source, addOn.name);
+    if (!received) { // (another player has nothing to say about these here)
+        addOn.id = own.id;
+        addOn.standIn = own.standIn;
+        addOn.shared = own.isShared;
+    }
 
     // All of it or nothing: with the same car there twice, one would get the 3D model of the other.
     for (const std::string& file : source.files()) {
@@ -493,12 +492,8 @@ void load(const std::filesystem::path& place, std::vector<DataPack> packs, bool 
         attempt(addOn.name, [&] { loadPack(addOn.name, file, std::move(pack), database); });
     for (int i = cars; i < carCount(); ++i) // new ones go to the end of the game's list
         addOn.cars.push_back(memoryAt<const blur::Car* const*>(blur::address::kCars)[i]->number);
-    if (!received) // nobody here sits in the car of another player
-        attempt(addOn.name, [&] {
-            for (const int car : addOn.cars)
-                rememberOwnSettings(car, own);
-            tellCamera(cameraSettings(), camera.empty() ? old : camera, addOn.name, addOn.cars);
-        });
+    for (const int car : addOn.cars)
+        received ? rememberVisitorSettings(car, own) : rememberOwnSettings(car, own);
 
     if (received) { // the game has done its own part of this long ago
         if (hasSounds && soundList()->wirings.count > wirings)
@@ -566,6 +561,12 @@ std::string nameInTree(int car)
 {
     const std::optional<std::filesystem::path> place = placeOf(car, false);
     return place ? fileTree()->nameOf(*place) : std::string();
+}
+
+bool isVisitor(int car)
+{
+    const std::lock_guard lock(g_addOnsMutex);
+    return std::ranges::any_of(g_addOns, [car](const AddOn& addOn) { return addOn.received && std::ranges::find(addOn.cars, car) != addOn.cars.end(); });
 }
 
 std::optional<std::vector<int>> carsOf(std::string_view name)

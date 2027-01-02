@@ -1,5 +1,5 @@
 #pragma once
-// BlurAddOns.ini and the folders the plugin uses.
+// The plugin's own settings: BlurAddOns.json beside it, and the folders it uses.
 
 #include "Controls.hpp"
 
@@ -16,7 +16,7 @@ struct Settings {
     std::filesystem::path cache;               ///< addons\_cache: 3D models and sounds of the cars of other players
     std::filesystem::path archive;             ///< cache\root.pak: the game's own 3D models
 
-    bool anyEvent = true; ///< offer add-on cars also where an event doesn't allow their class
+    bool anyEvent = false; ///< offer add-on cars also where an event doesn't allow their class
 
     bool send = true;    ///< let others in a LAN race see our cars
     bool receive = true; ///< see theirs
@@ -27,11 +27,7 @@ struct Settings {
     std::array<std::uint8_t, 4> network{}; ///< all of this PC. Only the tests choose one
 };
 
-/// Reads the ini next to the plugin; whatever is missing keeps its default.
-Settings loadSettings(const std::filesystem::path& pluginFile);
-
-/// Writes the .ini file when there is none yet. It is inside the plugin and not beside it in its zip, because then an update would
-/// take the player's own settings away.
-void createSettings(const std::filesystem::path& pluginFile, std::string_view text);
+/// Reads the file next to the plugin; whatever is missing keeps its default. When there is none yet, it gets `first` as its content.
+Settings loadSettings(const std::filesystem::path& pluginFile, std::string_view first);
 
 } // namespace addon

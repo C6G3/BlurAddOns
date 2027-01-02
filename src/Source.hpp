@@ -19,7 +19,7 @@ public:
     /// Throws std::runtime_error when it can't be read.
     explicit Source(const std::filesystem::path& place);
 
-    /// Folder and name of every file, sorted: chiron.bin, models\vehicles\chiron.model... What starts with _ is
+    /// Folder and name of every file, sorted: roadster.bin, models\vehicles\roadster.model... What starts with _ is
     /// switched off and not among them.
     [[nodiscard]] const std::vector<std::string>& files() const { return m_files; }
 

@@ -1,7 +1,7 @@
 """Gives an add-on car the sound of a real engine, made from recordings of it. make_car.py does that for every
 car that has a sound.json. To hear beforehand what it will be like, a run up and down through the revs:
 
-    python tools/make_sound.py "[game folder]" addons/chiron build/chiron.wav
+    python tools/make_sound.py "[game folder]" addons/roadster build/roadster.wav
 
 The game has no recording that follows the revs. It plays short loops, each recorded at steady revs, faster or
 slower, and fades from one to the next. This cuts such loops out of a recording in which the revs go up: it

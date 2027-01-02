@@ -42,6 +42,11 @@ inline constexpr std::uintptr_t kDisk = 0x01123F38;
 inline constexpr std::uintptr_t kAddPlace = 0x00CB54C0;
 inline constexpr std::uintptr_t kFindFile = 0x00CB4BC0;
 
+/// Here stands what opens the files of that list (Files.hpp), and this reads from one that is open (file in ECX, where to, how many bytes) and says whether
+/// it had so many.
+inline constexpr std::uintptr_t kFiles = 0x011364FC;
+inline constexpr std::uintptr_t kReadFile = 0x00402F50;
+
 /// Opens an archive (.pak), so that it can be what reads the files of a place: (disk, path, signature or null,
 /// settings), null when that fails.
 inline constexpr std::uintptr_t kOpenArchive = 0x00CB61B0;
@@ -227,12 +232,44 @@ inline constexpr std::uintptr_t kWindowMessage = 0x0084AE70;
 
 /// Gets a drawn car ready for the next picture (drawn car in ECX): here the game switches its lamps.
 inline constexpr std::uintptr_t kReadyCar = 0x006FEBD0;
+/// Works out what the lamps of a car throw on the road and on what is around it (vehicle in ECX), right after the game has switched them.
+inline constexpr std::uintptr_t kThrowLight = 0x0043F3E0;
 
-/// How a kind of part looks in a car (the looks of all in ECX; two lists of looks, kind, place): a record, or null. That of a lamp is a LampLook.
+/// The light that falls on the road and on what stands there (RoadLights.hpp): moves that of the headlights, once per car and picture (vehicle in ECX),
+/// and lets go of all that belongs to a car when it goes (vehicle in ECX). What the lights of a car belong to (vehicle in ECX).
+inline constexpr std::uintptr_t kMoveHeadlight = 0x00449C10;
+inline constexpr std::uintptr_t kTidyUpCar = 0x0043D1B0;
+inline constexpr std::uintptr_t kSceneOf = 0x00401A00;
+/// Lights that throw a picture: makes one (LightHandle to write to, scene, 1; cdecl), lets go of it (scene, light, its id; cdecl), and says where it is
+/// (light in ECX; frame, reach, two angles). The same for those that shine to all sides (the last one: light in ECX; place, reach). And something that
+/// each new one needs (light in ECX, 9).
+inline constexpr std::uintptr_t kMakeThrowingLight = 0x007A3050;
+inline constexpr std::uintptr_t kDropThrowingLight = 0x007A3070;
+inline constexpr std::uintptr_t kPlaceThrowingLight = 0x007A09B0;
+inline constexpr std::uintptr_t kMakeRoundLight = 0x007A3010;
+inline constexpr std::uintptr_t kDropRoundLight = 0x007A3030;
+inline constexpr std::uintptr_t kPlaceRoundLight = 0x0079EDD0;
+inline constexpr std::uintptr_t kGiveLightRooms = 0x007A0EB0;
+/// The flares of the game's own (Flares.hpp): moves those at the lamps of a car, once per car and picture (vehicle in ECX); makes one (flares of the race in
+/// ECX; FlareHandle to write to, what it looks like, 7 numbers, FlareSeat, its colour, its brightness, 0), and lets go of it (the same in ECX; flare). What
+/// stands at the beginning of each FlareSeat is no function (so without zeros in front).
+inline constexpr std::uintptr_t kMoveFlares = 0x0044CC30;
+inline constexpr std::uintptr_t kMakeFlare = 0x005D3A50;
+inline constexpr std::uintptr_t kDropFlare = 0x005D4730;
+inline constexpr std::uintptr_t kFunctionsOfSeat = 0xEBD7AC;
+/// The list of all places where there are races, as kCarList.
+inline constexpr std::uintptr_t kPlacesOfRaces = 0x011B48D0;
+
+/// The drivers: what each one gets to know of his car, once per picture (driver in ECX, the car's numbers). And for every person, from any thread: each bone
+/// is turned against the one it hangs on, and now all of them get their places (places in ECX; bones, skeleton). See Driver.cpp.
+inline constexpr std::uintptr_t kTellDriver = 0x0048D060;
+inline constexpr std::uintptr_t kPlaceBones = 0x0083F090;
+
+/// How much more a wheel may spin while a car is slow: a number for CarState.cpp.
+inline constexpr std::uintptr_t kSpinWhenSlow = 0x010DB0DC;
+
+/// How a kind of part looks in a car (the looks of all in ECX; two lists of looks, kind, place): a record, or null. That of a lamp is a LampRecord.
 inline constexpr std::uintptr_t kLookOfPart = 0x00722860;
-
-/// Something about a player has changed that the screen shows (in ECX; what, which player, a number to read it from). See CarState.cpp.
-inline constexpr std::uintptr_t kTellScreen = 0x00C918C0;
 
 /// The halos of far lamps ("AuxFlares"), for each view of the world: what of them can be seen in there (halos in ECX, view), and drawing them when
 /// everything solid is there (halos in ECX, view, two lists, range). kDrawLater puts a thing on the list of a view (view in ECX; the thing, the
@@ -350,12 +387,54 @@ struct MenuMessage {
 };
 static_assert(sizeof(MenuMessage) == 0x30);
 
+/// How well the tyres of an axle hold, in the handling of a car.
+struct Tyres {
+    char unknown00[0x20];
+    float sideways, along; ///< 20, 24  how far a tyre may slip until it holds best
+    char unknown28[0x44];
+};
+static_assert(sizeof(Tyres) == 0x6C && offsetof(Tyres, along) == 0x24);
+
+struct Handling {
+    char unknown000[0x124];
+    float mostSpin;      ///< 124  how far a wheel may spin, in the measure of Tyres::along, until the game takes power away from it
+    float mostSideways;  ///< 128  ... and the less, the more it slides to the side
+    float untilSpeed;    ///< 12C  miles per hour: below that it may spin more
+    char unknown130[0x28];
+    Tyres axles[2];      ///< 158  front, back
+};
+static_assert(offsetof(Handling, mostSpin) == 0x124 && offsetof(Handling, axles) == 0x158);
+
+/// A car as the physics have it.
+struct Body {
+    char unknown0000[0x138];
+    addon::Vec3 velocity;      ///< 138
+    char unknown0144[0x11E5];
+    bool hasTractionControl;   ///< 1329
+    bool hasAntiLock;          ///< 132A
+    char unknown132B[0x1D];
+    float mostSpin;            ///< 1348  never more than that, whatever the handling says
+    char unknown134C[0x330];
+    const Handling* handling;  ///< 167C
+};
+static_assert(offsetof(Body, hasTractionControl) == 0x1329 && offsetof(Body, mostSpin) == 0x1348 && offsetof(Body, handling) == 0x167C);
+
 /// A wheel as the physics have it.
 struct Turning {
     char unknown00[0x70];
-    float speed; ///< radians per second; less than 0 backwards
+    float speed;         ///< 70  radians per second; less than 0 backwards
+    float slipSideways;  ///< 74  how far the tyre slides over the road
+    float slipAlong;     ///< 78  more than 0: the wheel is slower than the road, less than 0: faster
+    char unknown7C[0x34];
+    bool isOnTheGround;  ///< B0
+    char unknownB1[0x1F3];
+    bool isDriven;       ///< 2A4
+    char unknown2A5[3];
+    int number;          ///< 2A8  0 and 1 are at the front
+    char unknown2AC[8];
+    const Body* body;    ///< 2B4
 };
-static_assert(offsetof(Turning, speed) == 0x70);
+static_assert(offsetof(Turning, speed) == 0x70 && offsetof(Turning, isOnTheGround) == 0xB0 && offsetof(Turning, isDriven) == 0x2A4 && offsetof(Turning, body) == 0x2B4);
 
 struct WheelOfCar {
     char unknown000[0x154];
@@ -376,12 +455,17 @@ struct Vehicle {
     const DrawnCar* drawn;
     char unknown1[0xA4];
     int number;           ///< which car it is
-    char unknown2[0x14C];
+    std::uint32_t health; ///< points: a race begins with all of them, and with none it is a wreck
+    char unknown2[0x74];
+    float thinSmoke;      ///< not 0: it comes out of the engine
+    char unknown4[0x10];
+    float thickSmoke;
+    char unknown5[0xBC];
     const WheelOfCar* wheels; ///< four of them
     char unknown3[0x2D0];
     float showroomEngine; ///< as in Car
 };
-static_assert(offsetof(Vehicle, wheels) == 0x420);
+static_assert(offsetof(Vehicle, health) == 0x2D4 && offsetof(Vehicle, thinSmoke) == 0x34C && offsetof(Vehicle, thickSmoke) == 0x360 && offsetof(Vehicle, wheels) == 0x420);
 static_assert(offsetof(Vehicle, drawn) == 0x228 && offsetof(Vehicle, number) == 0x2D0 && offsetof(Vehicle, showroomEngine) == 0x6F4);
 
 /// The cars that are there. In the menus it is one.

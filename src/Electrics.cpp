@@ -2,8 +2,6 @@
 
 #include "CarLights.hpp"
 #include "CarState.hpp"
-#include "Log.hpp"
-#include "Sections.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -30,7 +28,9 @@ struct Switched {
 constexpr Switched kSwitches[] = {{"signal_left", "left"},      {"signal_right", "right"},    {"hazard", "hazard"},
                                   {"headlights", "headlights"}, {"fog_lights", "fog lights"}, {"underglow", "underglow"},
                                   {"siren", "siren"},           {"horn", "horn"},
-                                  {"taillights", "taillights"}, {"high_beams", "high beams"}};
+                                  {"taillights", "taillights"}, {"high_beams", "high beams"},
+                                  {"high_beam_flash", "flash"}};
+constexpr std::string_view kSirenSound = "siren_sound"; ///< a number: 0 is silent, and its sounds begin with 1
 
 std::mutex g_mutex;
 std::map<std::string, Entry, std::less<>> g_entries;
@@ -135,6 +135,14 @@ Wrote setElectric(std::string_view name, Value value)
             put(name, isOn == 1, false);
         return isOn >= 0 ? Wrote::Yes : Wrote::ReadOnly;
     }
+    if (name == kSirenSound) {
+        const std::optional<double> number = value.number();
+        const std::optional<int> chosen = number ? soundOfSiren(static_cast<int>(std::clamp(*number, 0.0, 100.0))) : std::nullopt;
+        const std::lock_guard lock(g_mutex);
+        if (chosen)
+            put(name, *chosen, false);
+        return chosen ? Wrote::Yes : Wrote::ReadOnly;
+    }
     const std::lock_guard lock(g_mutex);
     const std::string_view first = g_entries.contains(name) ? name : name.substr(0, name.find('.'));
     const auto entry = g_entries.find(first);
@@ -181,21 +189,13 @@ Value electricsSince(std::uint32_t& version)
     return news;
 }
 
-void rememberElectrics(int car, std::string_view ini)
+void rememberElectrics(int car, Value::Table first)
 {
-    Value::Table first;
-    for (const Section& section : sectionsOf(ini, "Values"))
-        for (const auto& [name, text] : section.lines) {
-            const std::optional<Value> value = Value::fromJson(text); // a number, true, false, a list, a table
-            if (!value && text.find_first_of("[{\"") == 0)
-                warning("BlurAddOns.ini of car {}: [Values] {}={} has a mistake in its brackets or quotation marks. It counts as a text.", car, name, text);
-            first.emplace_back(name, value ? *value : Value(text));
-        }
     const std::lock_guard lock(g_mutex);
     g_first[car] = std::move(first);
 }
 
-void updateElectrics(const blur::Vehicle* vehicle, float seconds)
+void updateElectrics(const blur::Vehicle* vehicle, Pull pull, float seconds)
 {
     const blur::CarParts* const car = vehicle != nullptr ? blur::partsOf(*vehicle) : nullptr;
     std::pair<std::string_view, bool> switched[std::size(kSwitches)];
@@ -203,7 +203,11 @@ void updateElectrics(const blur::Vehicle* vehicle, float seconds)
         for (std::size_t i = 0; i < std::size(kSwitches); ++i)
             switched[i] = {kSwitches[i].name, switchInCar(kSwitches[i].what, Switch::Ask) == 1};
     const Blink blink = ownBlink();
+    Value::List siren;
+    for (const bool isLit : ownSirenLamps())
+        siren.emplace_back(isLit);
     auto dials = car != nullptr ? ownDials() : std::vector<std::pair<std::string, Value>>{};
+    const std::optional<int> soundNow = car != nullptr ? soundOfSiren() : std::nullopt;
 
     static bool s_hadCar = false;
     if (std::exchange(s_hadCar, car != nullptr) && car == nullptr)
@@ -211,6 +215,7 @@ void updateElectrics(const blur::Vehicle* vehicle, float seconds)
     if (car == nullptr)
         return;
     const Aids aids = aidsOf(*vehicle, seconds);
+    const float health = healthOf(*vehicle);
     const std::lock_guard lock(g_mutex);
     if (vehicle->number != g_car) {
         beginAnew(vehicle->number);
@@ -236,18 +241,24 @@ void updateElectrics(const blur::Vehicle* vehicle, float seconds)
         {"place", Value::List{rounded(car->frame.place.x, 100), rounded(car->frame.place.y, 100), rounded(car->frame.place.z, 100)}},
         {"heading", rounded(std::atan2(forward.x, forward.z) * 180 / std::numbers::pi_v<float>, 10)},
         {"seconds", rounded(g_seconds, 1000)},
-        {"health", rounded(healthOfOwnCar(), 100)},
+        {"health", rounded(health, 100)},
+        {"smoke", smokeOf(*vehicle)},
+        {"paddle_left", rounded(pull.left, 100)},
+        {"paddle_right", rounded(pull.right, 100)},
         {"tc_active", aids.isSpinning},
         {"esc_active", aids.isSliding},
         {"abs_active", aids.isLocking},
         {"signal_left_lamp", blink.isLeftOn},
         {"signal_right_lamp", blink.isRightOn},
+        {"siren_lamps", std::move(siren)},
     };
     for (const auto& [name, value] : now)
         put(name, value, true);
     for (const auto& [name, isOn] : switched)
         put(name, isOn, false);
-    for (auto& [name, value] : dials) // the values of the .ini file come first, and then what somebody has written
+    if (soundNow)
+        put(kSirenSound, *soundNow, false);
+    for (auto& [name, value] : dials) // the values of its settings come first, and then what somebody has written
         if (const auto entry = g_entries.find(name); entry == g_entries.end() || entry->second.value.isNothing())
             put(name, std::move(value), false);
 }

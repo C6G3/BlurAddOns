@@ -11,7 +11,7 @@ namespace addon {
 namespace {
 
 constexpr std::array<char, 3> kMark{'B', 'A', 'L'};
-constexpr std::uint8_t kVersion = 1; ///< who says something of another version isn't understood
+constexpr std::uint8_t kVersion = 2; ///< who says something of another version isn't understood
 
 constexpr float kAgain[] = {0.08f, 0.2f, 0.5f, 1}; ///< seconds from one time to the next after something has changed
 constexpr float kReminder = 3;                      ///< ... and then, as long as anything is on
@@ -113,6 +113,7 @@ std::vector<std::byte> written(const LightNews& news, std::uint16_t count)
     put(out, static_cast<std::uint8_t>(choiceOf(all.headlights) | choiceOf(all.fogLights) << 2 | choiceOf(all.taillights) << 4 | choiceOf(all.highBeams) << 6));
     put(out, static_cast<std::uint8_t>((all.underglow ? kUnderglow : 0) | (all.siren ? kSiren : 0) | (all.horn ? kHorn : 0) | (news.hasUnderglow ? kHasUnderglow : 0)
                                        | (all.underglowStrength ? kHasStrength : 0) | (all.underglowColour ? kHasColour : 0)));
+    put(out, all.sirenSound);
     put(out, all.underglowStrength.value_or(0));
     put(out, all.underglowColour.value_or(std::array<float, 3>{}));
     put(out, std::min(news.blinking, 3600.0f));
@@ -172,6 +173,7 @@ std::optional<LightNews> LightTalk::hear(std::uint8_t sender, std::span<const st
     all.underglow = (flags & kUnderglow) != 0;
     all.siren = (flags & kSiren) != 0;
     all.horn = (flags & kHorn) != 0;
+    all.sirenSound = in.get<std::uint8_t>();
     news.hasUnderglow = (flags & kHasUnderglow) != 0;
     const float strength = in.number(0, kBrightest);
     std::array<float, 3> colour{};
@@ -188,7 +190,7 @@ std::optional<LightNews> LightTalk::hear(std::uint8_t sender, std::span<const st
     all.rotations = in.get<std::uint32_t>();
     for (float& speed : all.speeds)
         speed = in.number(-kFastest, kFastest);
-    if (!in.isGood() || signal > static_cast<std::uint8_t>(Signal::Hazard))
+    if (!in.isGood() || signal > static_cast<std::uint8_t>(Signal::Hazard) || all.sirenSound > CarLightSetup::kMostSirens)
         return std::nullopt;
 
     const auto [last, isFirst] = m_heard.try_emplace(sender, count);

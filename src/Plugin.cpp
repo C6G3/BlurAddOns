@@ -3,16 +3,17 @@
 
 #include "AddOns.hpp"
 #include "CarLights.hpp"
-#include "CarState.hpp"
+#include "Controls.hpp"
+#include "Driver.hpp"
 #include "Electrics.hpp"
 #include "GameCheck.hpp"
 #include "Glow.hpp"
-#include "Horns.hpp"
-#include "Controls.hpp"
 #include "Hook.hpp"
-#include "Lights.hpp"
+#include "Horns.hpp"
+#include "LampFlares.hpp"
 #include "Lamps.hpp"
 #include "Lan.hpp"
+#include "Lights.hpp"
 #include "Loading.hpp"
 #include "LobbyCar.hpp"
 #include "Log.hpp"
@@ -20,6 +21,7 @@
 #include "Mirrors.hpp"
 #include "OnlineLock.hpp"
 #include "PartNames.hpp"
+#include "RoadLights.hpp"
 #include "Settings.hpp"
 #include "Showroom.hpp"
 #include "Silhouettes.hpp"
@@ -118,8 +120,7 @@ void start()
     addon::info("BlurAddOns {}", ADDONS_VERSION);
     if (!addon::isKnownGame())
         return;
-    addon::createSettings(plugin, builtInText(ID_SETTINGS));
-    g_settings = addon::loadSettings(plugin);
+    g_settings = addon::loadSettings(plugin, builtInText(ID_SETTINGS));
     emptyCache();
     g_menus = new addon::Menus(builtInText(ID_ADDON_CARS), g_settings.anyEvent); // never deleted: the game calls into it until the very end
 
@@ -133,18 +134,22 @@ void start()
         if (!addon::hookMirrors())
             addon::warning("The plugin can't step in where the game draws its mirror. Those of the cars show the picture of the 3D model.");
         if (!addon::hookLights())
-            addon::warning("The plugin can't step in where the game reads the pictures of 3D models. Lamps in the cabins look as in there, and shine on nothing.");
+            addon::warning("The plugin can't step in where the game draws its cars. Lamps in a cabin shine on nothing.");
         if (!addon::hookCarLights(g_settings.lamps))
             addon::warning("The plugin can't step in where the game switches the lamps of its cars. There are no indicators.");
-        if (!addon::hookCarState())
-            addon::warning("The plugin can't step in where the game says how much of the car is left. electrics.values.health stays at 1.");
+        if (!addon::hookRoadLights())
+            addon::warning("The plugin can't step in where the game moves the light of the headlights. Other lamps throw none, and there is none below the cars.");
+        if (!addon::hookDriver())
+            addon::warning("The plugin can't step in where the game moves the drivers. All of them shift with a gear lever.");
         addon::BuiltInSounds sounds;
         EnumResourceNamesW(g_module, L"WAVE", &rememberSound, reinterpret_cast<LONG_PTR>(&sounds));
         addon::useBuiltInSounds(std::move(sounds));
         if (!addon::hookControls(g_settings.keys))
             addon::warning("The plugin can't hear the keys for indicators, lamps, the horn and the siren. Scripts still can switch them.");
         if (!addon::hookGlow())
-            addon::warning("The plugin can't step in where the game draws the halos of lamps. Indicators have none, and there is no light below the cars.");
+            addon::warning("The plugin can't step in where the game draws the glow of far lamps. Indicators and sirens have none.");
+        if (!addon::hookLampFlares())
+            addon::warning("The plugin can't step in where the game moves the flares of lamps. Only the lamps that the game knows have one.");
         if (!addon::hookSilhouettes())
             addon::warning("The plugin can't step in where the game reads its silhouettes. After a race those of other classes can be missing.");
         if (!onlinelock::install([](std::uintptr_t place, auto* detour, auto*& original) { return addon::hook(place, detour, original); },
@@ -169,7 +174,7 @@ DWORD WINAPI startLater(void*)
 
 } // namespace
 
-/// For other plugins: a file of the add-on that brings this car, for example "BlurTriggers.ini". Whether the add-on is a
+/// For other plugins: a file of the add-on that brings this car, for example "BlurTriggers.json". Whether the add-on is a
 /// folder or a single file makes no difference. Copies as much as there is room for, and returns how long the whole file is;
 /// -1 when there is none. From any thread.
 extern "C" __declspec(dllexport) int __cdecl BlurAddOnsRead(int car, const char* file, char* buffer, int room)
@@ -224,7 +229,7 @@ int given(const Content& content, char* buffer, int room)
 // is the header sdk/BlurFiles.hpp. As above, these copy as much as there is room for and return how long all of it is, or -1 when there is nothing.
 // In an online session there is nothing at all. Text is in the encoding of Windows, as the game has it. From any thread.
 
-/// What the add-on that brings this car is called in the tree: "chiron".
+/// What the add-on that brings this car is called in the tree: "roadster".
 extern "C" __declspec(dllexport) int __cdecl BlurFilesOfCar(int car, char* name, int room)
 {
     try {
@@ -251,10 +256,10 @@ extern "C" __declspec(dllexport) int __cdecl BlurFilesCars(const char* addOn, in
     }
 }
 
-/// The place in the tree of a file of this kind. `kind` "lua" and `name` "roof.lua" give "lua\\chiron\\roof.lua" when `own` is "chiron" and has it,
-/// or else "lua\\roof.lua". `own` can also be the place of the file that asks, "lua\\chiron\\doors\\left.lua": then what lies beside that one comes first. It
-/// can be null. Names with an add-on in front, "chiron/roof.lua", and whole places, "lua/chiron/roof.lua", work as well.
-/// With an empty `kind` it can be any file: "chiron/chiron.bin" gives "addons\\chiron\\chiron.bin".
+/// The place in the tree of a file of this kind. `kind` "lua" and `name` "roof.lua" give "lua\\roadster\\roof.lua" when `own` is "roadster" and has it,
+/// or else "lua\\roof.lua". `own` can also be the place of the file that asks, "lua\\roadster\\doors\\left.lua": then what lies beside that one comes first. It
+/// can be null. Names with an add-on in front, "roadster/roof.lua", and whole places, "lua/roadster/roof.lua", work as well.
+/// With an empty `kind` it can be any file: "roadster/roadster.bin" gives "addons\\roadster\\roadster.bin".
 extern "C" __declspec(dllexport) int __cdecl BlurFilesFind(const char* own, const char* kind, const char* name, char* place, int room)
 {
     try {
@@ -292,7 +297,7 @@ extern "C" __declspec(dllexport) int __cdecl BlurFilesRead(const char* place, ch
     }
 }
 
-/// The places of all files in a folder of the tree, "animations", "animations/chiron" or "addons/chiron", and in the folders in it; with a line break
+/// The places of all files in a folder of the tree, "animations", "animations/roadster" or "addons/roadster", and in the folders in it; with a line break
 /// after each.
 extern "C" __declspec(dllexport) int __cdecl BlurFilesList(const char* folder, char* places, int room)
 {
@@ -334,7 +339,7 @@ extern "C" __declspec(dllexport) int __cdecl BlurAddOnsPart(const char* name)
     return numbers ? numbers->kind * 256 + numbers->place : -1;
 }
 
-/// For other plugins and their scripts: a light in the cabin of a car, by the name it has in the car's BlurAddOns.ini, "Arc" for [Light Arc].
+/// For other plugins and their scripts: a light in the cabin of a car, by its name: "Reading Left" for the part e_CabinLight_Reading_Left.
 /// `how`: 1 switches it on, 0 off, 2 the other way round, and -1 only asks. Returns 1 when it is on afterwards, 0 when it is off, -1 when the car
 /// has no such light. From any thread.
 extern "C" __declspec(dllexport) int __cdecl BlurAddOnsLight(int car, const char* light, int how)
@@ -345,7 +350,7 @@ extern "C" __declspec(dllexport) int __cdecl BlurAddOnsLight(int car, const char
 }
 
 /// For other plugins and their scripts: what the driver of the player's own car can switch: "left", "right", "hazard", "headlights", "high beams",
-/// "fog lights", "taillights", "underglow", "siren" and "horn". `how`: 1 switches it on, 0 off, 2 the other way round, and -1 only asks. Returns 1 when it
+/// "fog lights", "taillights", "underglow", "siren", "horn" and "flash" (the high beam for as long as it is on). `how`: 1 switches it on, 0 off, 2 the other way round, and -1 only asks. Returns 1 when it
 /// is on afterwards, 0 when it is off, -1 when there is nothing of this name. From any thread.
 extern "C" __declspec(dllexport) int __cdecl BlurAddOnsSwitch(const char* what, int how)
 {

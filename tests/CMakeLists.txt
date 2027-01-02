@@ -1,13 +1,13 @@
-# These don't need Blur: what goes from PC to PC in a local network, the files with the pictures of all add-ons, what an
-# add-on says to BlurAdvancedCamera, the sound of a car in the showroom, and its lamps with the values that all languages share.
+# These don't need Blur: the files with settings, what goes from PC to PC in a local network, the files with the pictures of all
+# add-ons, the sounds of a car, and its lamps with the values that all languages share.
+add_executable(settings_test SettingsMain.cpp)
+target_link_libraries(settings_test PRIVATE addons)
 add_executable(exchange_test ExchangeMain.cpp)
 target_link_libraries(exchange_test PRIVATE addons)
-add_executable(camera_test CameraMain.cpp)
-target_link_libraries(camera_test PRIVATE addons)
 add_executable(pictures_test PicturesMain.cpp)
 target_link_libraries(pictures_test PRIVATE addons)
-add_executable(rev_test RevMain.cpp)
-target_link_libraries(rev_test PRIVATE addons)
+add_executable(sounds_test SoundsMain.cpp)
+target_link_libraries(sounds_test PRIVATE addons)
 add_executable(lights_test LightsMain.cpp)
 target_link_libraries(lights_test PRIVATE addons)
 

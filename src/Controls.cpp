@@ -21,7 +21,7 @@ struct Press {
     ULONGLONG when;
 };
 std::vector<Press> g_presses;
-int g_hornKey = 0; ///< which one is down
+std::array<int, kControls> g_downKeys{}; ///< for each Control the key that is down. 0: none
 
 LRESULT(__fastcall* g_windowMessage)(void*, void*, HWND, UINT, WPARAM, LPARAM) = nullptr;
 
@@ -51,13 +51,13 @@ LRESULT __fastcall onWindowMessage(void* window, void* unused, HWND handle, UINT
         if (const std::optional<Control> control = controlFor(key); control && !isTaken(key)) {
             const std::lock_guard lock(g_mutex);
             g_presses.push_back({*control, GetTickCount64()});
-            if (*control == Control::Horn)
-                g_hornKey = key;
+            g_downKeys[static_cast<std::size_t>(*control)] = key;
         }
     } else if ((message == WM_KEYUP || message == WM_SYSKEYUP) || message == WM_KILLFOCUS) {
         const std::lock_guard lock(g_mutex);
-        if (message == WM_KILLFOCUS || key == g_hornKey)
-            g_hornKey = 0;
+        for (int& down : g_downKeys)
+            if (message == WM_KILLFOCUS || key == down)
+                down = 0;
     } else if (message == WM_SYSCHAR && controlFor(static_cast<int>(VkKeyScanW(static_cast<wchar_t>(wParam)) & 0xFF))) {
         return 0; // otherwise Windows looks for a menu with this letter, and beeps
     }
@@ -82,7 +82,7 @@ Pressed takePressed()
         if (now - press.when < kFresh)
             pressed.once[static_cast<std::size_t>(press.control)] = !pressed.once[static_cast<std::size_t>(press.control)];
     g_presses.clear();
-    pressed.hornIsDown = g_hornKey != 0;
+    std::ranges::transform(g_downKeys, pressed.isDown.begin(), [](int key) { return key != 0; });
     return pressed;
 }
 

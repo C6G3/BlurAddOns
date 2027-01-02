@@ -3,7 +3,7 @@
 #include "AddOns.hpp"
 #include "BlurImage.hpp"
 #include "FileTree.hpp"
-#include "Text.hpp"
+#include "OwnSettings.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -29,14 +30,11 @@ void tryOut(const std::filesystem::path& folder)
 {
     std::vector<addon::Candidate> candidates;
     for (const std::filesystem::path& place : addon::addOnsIn(folder / "addons")) {
-        std::ifstream ini(place / "BlurAddOns.ini");
-        std::string text((std::istreambuf_iterator<char>(ini)), std::istreambuf_iterator<char>());
-        if (place.extension() == ".pak") // (which is what a single file has to say for itself)
-            if (const addon::Mount pak("x", place); pak.find("bluraddons.ini")) {
-                const std::vector<char> content = pak.read("bluraddons.ini");
-                text.assign(content.begin(), content.end());
-            }
-        candidates.push_back({place.filename().string(), place, addon::iniValue(text, "Id")});
+        const addon::Mount mount("x", place);
+        const std::optional<std::string> file = mount.find(addon::kSettingsFile);
+        const std::vector<char> text = file ? mount.read(*file) : std::vector<char>();
+        const std::optional<addon::OwnSettings> own = addon::ownSettingsIn(std::string(text.begin(), text.end()), [](const std::string& problem) { check(false, problem); });
+        candidates.push_back({place.filename().string(), place, own.value_or(addon::OwnSettings{}).id});
     }
     check(candidates.size() == 106, "106 add-ons");
 

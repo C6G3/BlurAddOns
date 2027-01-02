@@ -1,5 +1,6 @@
 #include "Lamps.hpp"
 
+#include "CarLights.hpp"
 #include "Hook.hpp"
 #include "game/Lamps.hpp"
 
@@ -15,8 +16,16 @@ void(__fastcall* g_flicker)(blur::DamagedLamp*, void*, std::uint32_t, float) = n
 void __fastcall onFlicker(blur::DamagedLamp* lamp, void* unused, std::uint32_t unknown, float seconds)
 {
     const bool wasFlickering = lamp->isFlickering;
-    g_flicker(lamp, unused, unknown, seconds);
     blur::Part* part = lamp->part;
+    // The lights of the driver are as he has switched them, also after a hit.
+    if (part != nullptr && part->lamp != nullptr && part->lamp->kind == blur::Lamp::kLamp && isLampOfDriver(*part)) {
+        const float lit = part->lamp->lit;
+        g_flicker(lamp, unused, unknown, seconds);
+        part->lamp->lit = lit;
+        blur::handToShaders(*part->lamp);
+        return;
+    }
+    g_flicker(lamp, unused, unknown, seconds);
     if (!wasFlickering || lamp->isFlickering || part == nullptr || part->lamp == nullptr || part->lamp->kind != blur::Lamp::kLamp)
         return;
     // Only now, because somebody may have braked in the meantime.

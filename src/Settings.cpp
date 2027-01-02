@@ -1,31 +1,19 @@
 #include "Settings.hpp"
 
+#include "Keys.hpp"
 #include "Log.hpp"
-#include "Text.hpp"
+#include "SettingsTree.hpp"
 
 #include <windows.h>
 
-#include <algorithm>
-#include <fstream>
-#include <iterator>
+#include <format>
 #include <optional>
+#include <stdexcept>
 #include <string>
-#include <string_view>
-#include <system_error>
 
 namespace addon {
 
-void createSettings(const std::filesystem::path& pluginFile, std::string_view text)
-{
-    const std::filesystem::path ini = std::filesystem::path(pluginFile).replace_extension(L".ini");
-    std::error_code ignored;
-    if (text.empty() || std::filesystem::exists(ini, ignored))
-        return;
-    if (!std::ofstream(ini, std::ios::binary).write(text.data(), static_cast<std::streamsize>(text.size())))
-        warning("{} can't be written", ini.string());
-}
-
-Settings loadSettings(const std::filesystem::path& pluginFile)
+Settings loadSettings(const std::filesystem::path& pluginFile, std::string_view first)
 {
     Settings settings;
     wchar_t game[MAX_PATH] = L"";
@@ -36,31 +24,40 @@ Settings loadSettings(const std::filesystem::path& pluginFile)
     settings.cache = settings.addOns.front() / "_cache";
     settings.archive = std::filesystem::path(game).parent_path() / "cache" / "root.pak";
 
-    const std::wstring ini = std::filesystem::path(pluginFile).replace_extension(L".ini").wstring();
-    const auto number = [&ini](const wchar_t* section, const wchar_t* key, int fallback, int least, int most) {
-        return std::clamp(static_cast<int>(GetPrivateProfileIntW(section, key, fallback, ini.c_str())), least, most);
-    };
-    settings.anyEvent = number(L"Cars", L"AnyEvent", 1, 0, 1) != 0;
-    settings.send = number(L"LAN", L"Send", 1, 0, 1) != 0;
-    settings.receive = number(L"LAN", L"Receive", 1, 0, 1) != 0;
-    settings.lamps = number(L"LAN", L"Lamps", 1, 0, 1) != 0;
-    settings.maxSize = static_cast<std::uint32_t>(number(L"LAN", L"MaxSize", 100, 1, 500)) << 20;
-    settings.port = static_cast<std::uint16_t>(number(L"LAN", L"Port", 20105, 1, 65535));
+    const std::filesystem::path file = std::filesystem::path(pluginFile).replace_extension(L".json");
+    const settings::Complain complain = [&file](const std::string& problem) { warning("{}, {}.", file.filename().string(), problem); };
+    if (!first.empty() && !settings::create(file, first, complain))
+        warning("{} can't be written.", file.string());
+    const std::optional<settings::Node> tree = settings::read(settings::contentOf(file), complain);
+    settings::Group all(tree ? &*tree : nullptr, "", complain);
 
-    constexpr const wchar_t* kKeyNames[kControls] = {L"Left", L"Right", L"Hazard", L"Headlights", L"FogLights", L"Underglow", L"Horn", L"Siren"};
-    for (std::size_t i = 0; i < kControls; ++i) {
-        wchar_t written[64] = L"";
-        GetPrivateProfileStringW(L"Keys", kKeyNames[i], L"", written, static_cast<DWORD>(std::size(written)), ini.c_str());
-        std::string text; // only the names of keys make sense
-        for (const wchar_t letter : std::wstring_view(written).substr(0, std::wstring_view(written).find(L';')))
-            text += letter < 128 ? static_cast<char>(letter) : '?';
-        if (trimmed(text).empty())
-            continue;
-        if (const std::optional<KeyPress> press = keyPressIn(trimmed(text)))
+    settings::Group cars = all.group("cars");
+    cars.read("any_event", settings.anyEvent);
+    cars.finish();
+
+    settings::Group lan = all.group("lan");
+    int megabytes = static_cast<int>(settings.maxSize >> 20), port = settings.port;
+    lan.read("send", settings.send);
+    lan.read("receive", settings.receive);
+    lan.read("lamps", settings.lamps);
+    lan.read("max_size", megabytes, 1, 500);
+    lan.read("port", port, 1, 65535);
+    lan.finish();
+    settings.maxSize = static_cast<std::uint32_t>(megabytes) << 20;
+    settings.port = static_cast<std::uint16_t>(port);
+
+    constexpr std::string_view kKeyNames[kControls] = {"left", "right", "hazard", "headlights", "fog_lights", "underglow", "horn", "siren", "siren_sound", "flash"}; // by Control
+    settings::Group keys = all.group("keys");
+    for (std::size_t i = 0; i < kControls; ++i)
+        keys.with(kKeyNames[i], [&](const settings::Node& node) {
+            const std::string name = settings::textIn(node);
+            const std::optional<KeyPress> press = keyPressIn(name);
+            if (!press)
+                throw std::runtime_error(std::format("there is no key \"{}\"", name));
             settings.keys.keys[i] = *press;
-        else
-            warning("BlurAddOns.ini, [Keys]: there is no key \"{}\".", text);
-    }
+        });
+    keys.finish();
+    all.finish();
     return settings;
 }
 

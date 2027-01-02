@@ -16,12 +16,12 @@ add-on that gives its files to others.
 
 | You want to | Do this |
 | --- | --- |
-| use the roof animation of a different car | Write `chiron/roof.cycle`. You do not make a copy of the file. |
+| use the roof animation of a different car | Write `roadster/roof.cycle`. You do not make a copy of the file. |
 | make an add-on that contains only sounds | Put the sounds into its folder `audio`. All cars and scripts can play them. |
 | use the same Lua functions in many add-ons | Put them into one script. The other scripts get them with `use()`. |
 | add items to a different add-on | Make an add-on of your own. It can use all files of the other add-on, also when that is a `.pak` file. |
 
-These versions, or newer versions, are necessary: BlurAddOns 0.17, BlurScriptHook 0.18, BlurTriggers 0.6 and BlurCef 0.4.
+These versions, or newer versions, are necessary: BlurAddOns 0.18, BlurScriptHook 0.19, BlurTriggers 0.7 and BlurCef 0.5.
 
 ## The tree
 
@@ -33,21 +33,24 @@ The first folder tells you the type of the file. The second folder is the name o
 ```text
 lua
 ├── my_script.lua                 your own script
-└── chiron
-    └── roof.lua                  a script of the add-on chiron
+└── roadster
+    └── roof.lua                  a script of the add-on roadster
 animations
-└── chiron
-    └── roof.cycle                an animation of the add-on chiron
+└── roadster
+    └── roof.cycle                an animation of the add-on roadster
 audio
-└── chiron
-    └── roof motor.wav            a sound of the add-on chiron
+└── roadster
+    └── roof motor.wav            a sound of the add-on roadster
 BlurCef
-└── chiron
-    └── dash.html                 a web page of the add-on chiron
+└── roadster
+    └── dash.html                 a web page of the add-on roadster
+cookies
+└── roadster
+    └── strip.png                 a picture for the light of a lamp, of the add-on roadster
 addons
-└── chiron                        all files of the add-on chiron, as they are in its folder
-    ├── chiron.bin
-    └── ui\data\chiron.bpr
+└── roadster                      all files of the add-on roadster, as they are in its folder
+    ├── roadster.bin
+    └── ui\data\roadster.bpr
 ```
 
 Two files with the same name do not cause a problem, because each add-on has its own folder in the tree.
@@ -58,6 +61,7 @@ Two files with the same name do not cause a problem, because each add-on has its
 | `animations` | animations (`.cycle`) | your own: `[game folder]\scripts\BlurTriggers`<br>add-ons: their folder `animations` |
 | `audio` | sounds (`.wav`) | your own: `[game folder]\scripts\BlurTriggers`<br>add-ons: their folder `audio` |
 | `BlurCef` | web pages | add-ons: their folder `BlurCef` |
+| `cookies` | pictures for the [light of a lamp](LIGHTS-AND-SIREN.md#flares-and-cookies) | add-ons: their folder `cookies` |
 | `addons` | all files of each add-on | `[game folder]\addons` |
 
 You can make more folders in each of these folders. The file `audio\metal\door open.wav` of the add-on `sound_pack` is
@@ -76,66 +80,69 @@ You write a name such as `roof.cycle`. The plugins look for the file in this seq
 3. In your own files in `[game folder]\scripts`.
 4. In a different add-on, if its name is at the start.
 
-These examples are for the add-on `my_car`. A line in its `BlurTriggers.ini` uses the name:
+These examples are for the add-on `my_car`. Its `BlurTriggers.json` uses the name:
 
-| The line | The file that you get |
+| In the file | The file that you get |
 | --- | --- |
-| `Clip=roof.cycle` | `animations\roof.cycle` in `my_car`. If it is not there, your own `roof.cycle` in `scripts\BlurTriggers`. |
-| `Clip=animations/roof.cycle` | `animations\roof.cycle` in `my_car`. This is the full path in the add-on. |
-| `Clip=soft/roof.cycle` | `animations\soft\roof.cycle` in `my_car`. |
-| `Clip=chiron/roof.cycle` | `animations\roof.cycle` in the add-on `chiron`. |
-| `Script=roof.lua` | `lua\roof.lua` in `my_car`. If it is not there, your own `roof.lua` in `scripts\BlurScriptHook`. |
-| `Script=/lua/roof.lua` | Always your own `roof.lua`. A `/` at the start tells the plugins to start at the top of the tree. |
+| `"clip": "roof.cycle"` | `animations\roof.cycle` in `my_car`. If it is not there, your own `roof.cycle` in `scripts\BlurTriggers`. |
+| `"clip": "animations/roof.cycle"` | `animations\roof.cycle` in `my_car`. This is the full path in the add-on. |
+| `"clip": "soft/roof.cycle"` | `animations\soft\roof.cycle` in `my_car`. |
+| `"clip": "roadster/roof.cycle"` | `animations\roof.cycle` in the add-on `roadster`. |
+| `"script": "roof.lua"` | `lua\roof.lua` in `my_car`. If it is not there, your own `roof.lua` in `scripts\BlurScriptHook`. |
+| `"script": "/lua/roof.lua"` | Always your own `roof.lua`. A `/` at the start tells the plugins to start at the top of the tree. |
 
-You do not write the name of your own add-on. Thus your lines continue to work when the name of the add-on changes.
+You do not write the name of your own add-on. Thus your file continues to work when the name of the add-on changes.
 
 ## Examples
 
 ### A trigger plays an animation of its own add-on
 
-A **trigger** is a point on a car that you can click. The plugin [BlurTriggers](https://github.com/C6G3/BlurTriggers) makes them. This is a part of
-`addons\my_car\BlurTriggers.ini`:
+A **trigger** is a point on a car that you can click. The plugin [BlurTriggers](https://github.com/C6G3/BlurTriggers) makes them. This is the full file
+`addons\my_car\BlurTriggers.json`:
 
-```ini
-[Trigger Roof]
-Part=Wing Top
-Text=Open roof | Close roof
-Clip=roof.cycle
-Function=open
+```json
+{
+    "triggers": {
+        "Roof": { "part": "Wing Top", "text": "Open roof | Close roof", "clip": "roof.cycle", "function": "open" }
+    }
+}
 ```
 
-| Line | Function |
+| Item | Function |
 | --- | --- |
-| `[Trigger Roof]` | Makes a trigger with the name `Roof`. |
-| `Part=Wing Top` | Puts the trigger on this part of the 3D model. In the model, the name of the part is `e_Wing_Top`. |
-| `Text=…` | The text near the pointer. The first text shows when the roof is closed, and the second text when it is open. |
-| `Clip=roof.cycle` | The animation. Because `my_car` contains `animations\roof.cycle`, the name of the file is sufficient. |
-| `Function=open` | What a click does. With `Clip=`, `open` plays the animation to its end. The subsequent click plays it back to its start. |
+| `"triggers"` | The group that contains all triggers. |
+| `"Roof"` | Makes a trigger with the name `Roof`. |
+| `"part": "Wing Top"` | Puts the trigger on this part of the 3D model. In the model, the name of the part is `e_Wing_Top`. |
+| `"text"` | The text near the pointer. The first text shows when the roof is closed, and the second text when it is open. |
+| `"clip": "roof.cycle"` | The animation. Because `my_car` contains `animations\roof.cycle`, the name of the file is sufficient. |
+| `"function": "open"` | What a click does. With `clip`, `open` plays the animation to its end. The subsequent click plays it back to its start. |
 
-**Why is there no line `Script=`?** Because `open` is a function of BlurTriggers. It is the only function that the plugin has, and it can do three
+**Why is there no `script`?** Because `open` is a function of BlurTriggers. It is the only function that the plugin has, and it can do three
 things:
 
-| Lines in the trigger | What `Function=open` does |
+| The trigger contains | What `"function": "open"` does |
 | --- | --- |
-| `Part=` with a door, a lid, a window or a mirror | Opens this part, or closes it. |
-| `Clip=` | Plays the animation to its end, or back. |
-| `Script=` | Nothing. BlurTriggers then calls the function `open` in your script. |
+| `part` with a door, a lid, a window or a mirror | Opens this part, or closes it. |
+| `clip` | Plays the animation to its end, or back. |
+| `script` | Nothing. BlurTriggers then calls the function `open` in your script. |
 
-All other names are functions that you write in a Lua script. For these functions, the line `Script=` is necessary. The
+All other names are functions that you write in a Lua script. For these functions, `script` is necessary. The
 [guide of BlurTriggers](https://github.com/C6G3/BlurTriggers/blob/main/docs/MODDING.md) shows how to write one.
 
 ### A trigger plays an animation of a different add-on
 
-Use the same trigger, and change one line:
+Use the same trigger, and change one name:
 
-```ini
-Clip=chiron/roof.cycle
+```json
+"triggers": {
+    "Roof": { "part": "Wing Top", "text": "Open roof | Close roof", "clip": "roadster/roof.cycle", "function": "open" }
+}
 ```
 
-`chiron` is the name of the other add-on. The animation moves parts by their names. Thus your car must have parts with the same names as the parts of
-the Chiron. If a part is not there, it does not move.
+`roadster` is the name of the other add-on. The animation moves parts by their names. Thus your car must have parts with the same names as the parts of
+the roadster. If a part is not there, it does not move.
 
-If the player does not have the add-on `chiron`, the trigger does nothing. The file `BlurTriggers.log` then tells you which file is missing.
+If the player does not have the add-on `roadster`, the trigger does nothing. The file `BlurTriggers.log` then tells you which file is missing.
 
 ### A script plays a sound of a different add-on
 
@@ -194,8 +201,8 @@ end)
 ### Do something only when a different add-on is there
 
 ```lua
-if files.exists("chiron/roof.cycle", "animations") then
-    print("The animation of the Chiron is available")
+if files.exists("roadster/roof.cycle", "animations") then
+    print("The animation of the roadster is available")
 end
 ```
 
@@ -230,27 +237,24 @@ Other add-ons write `sound_pack/metal/door open.wav`. The procedure for an add-o
 ## The name of your add-on
 
 The name of an add-on in the tree is the name of its folder, or the name of its `.pak` file without `.pak`. When a player changes the name of the file,
-other add-ons can no longer find it. To prevent this, give the add-on a permanent name in its `BlurAddOns.ini`:
+other add-ons can no longer find it. To prevent this, give the add-on a permanent name in its `BlurAddOns.json`:
 
-```ini
-Id=chiron
+```json
+"addon": { "id": "roadster" }
 ```
 
-| | Name in the tree |
+| `id` | Name in the tree |
 | --- | --- |
-| `Id=` is empty, or the line is not there | the name of the folder or of the `.pak` file |
-| `Id=chiron` | `chiron`, also when the file is `Chiron Pur Sport v2.pak`. The name of the file also continues to work. |
-| two add-ons have the same `Id=` | The first add-on gets the name. The second add-on gets the name of its folder. `BlurAddOns.log` tells you about it. |
+| It is empty, or it is not there. | the name of the folder or of the `.pak` file |
+| `"roadster"` | `roadster`, also when the file is `Roadster v2.pak`. The name of the file also continues to work. |
+| Two add-ons have the same `id`. | The first add-on gets the name. The second add-on gets the name of its folder. `BlurAddOns.log` tells you about it. |
 
-Use only letters, digits, spaces, `_` and `-` in an `Id=`.
+Use only letters, digits, spaces, `_` and `-` in an `id`.
 
 ## In a network
 
-| Where you play | What you can use |
-| --- | --- |
-| single player | All shared files. |
-| local network | All shared files. The other players get only the parts that make your car: its data, its 3D model, its animations and its sounds. They do not get scripts or web pages. |
-| online | Not possible while plugins are active. See [Online play](../README.md#online-play). |
+You can use shared files in single player and in a local network. In a local network, your scripts, your web pages and your pictures for cookies stay on your PC. The other players get only the
+files that make your car: [In a local network](../README.md#in-a-local-network).
 
 ## If a file is not found
 
@@ -292,19 +296,10 @@ for (const std::string& place : blurfiles::list("my_type"))
 | `size(place)` | Gives you the number of bytes in a file. |
 | `owner(place)` | Gives you the name of the add-on that contains the file. |
 | `ofCar(car)`, `carsOf(addOn)` | Give you the add-on of a car, and the cars of an add-on. |
-| `isThere()` | Tells you if the tree is available. It is not available without BlurAddOns 0.17 or newer. |
+| `isThere()` | Tells you if the tree is available. It is not available without BlurAddOns. |
 
 `use(*content)` is not a function of the header. At this position, write the code that uses the file.
 
 You can call all these functions from each thread. Call them after the game shows its first screen, because BlurAddOns finds the add-ons before that time.
 
-## Related guides
-
-| Guide | Subject |
-| --- | --- |
-| [Make an add-on car](MAKE-A-CAR.md) | The start for a new car. |
-| [The settings of an add-on](ADD-ON-SETTINGS.md) | All lines of `BlurAddOns.ini`: name, local network, mirrors and lights. |
-| [BlurTriggers](https://github.com/C6G3/BlurTriggers/blob/main/docs/MODDING.md) | Doors, buttons and knobs that you click. |
-| [BlurScriptHook](https://github.com/C6G3/BlurScriptHook/blob/main/docs/MODDING.md) | Lua scripts. |
-| [BlurCef](https://github.com/C6G3/BlurCEF/blob/main/docs/MODDING.md) | Web pages in the game and in the dashboard. |
-| [List of all functions](https://c6g3.github.io/BlurScriptHook/) | Each function of the game and of the plugins, with an example. |
+All guides for an add-on: [Make your own add-on](../README.md#make-your-own-add-on).

@@ -34,7 +34,7 @@ using namespace std::chrono_literals;
 enum class Kind : std::uint8_t { Cars = 1, Want = 2, Block = 3 };
 
 constexpr std::uint32_t kMagic = 0x58434142; // "BACX"
-constexpr std::uint8_t kVersion = 3; // until 0.16 all of a car came as one block, and only in the lobby
+constexpr std::uint8_t kVersion = 4; // until 0.16 all of a car came as one block, and only in the lobby; until 0.17 without its settings
 
 struct Head {
     std::uint32_t magic;

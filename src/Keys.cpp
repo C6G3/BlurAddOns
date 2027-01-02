@@ -1,5 +1,6 @@
 #include "Keys.hpp"
 
+#include "SettingsTree.hpp"
 #include "Text.hpp"
 
 #include <windows.h>
@@ -10,6 +11,9 @@
 
 namespace addon {
 namespace {
+
+using settings::takeUntil;
+using settings::trimmed;
 
 struct NamedKey {
     std::string_view name;

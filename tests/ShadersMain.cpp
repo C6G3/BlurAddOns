@@ -3,6 +3,7 @@
 //
 //   shaders_test <folder with these files> [a folder, for the changed shaders]
 
+#include "Lights.hpp"
 #include "LightSetup.hpp"
 #include "ShaderPatch.hpp"
 
@@ -25,6 +26,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 using namespace addon;
@@ -126,17 +128,23 @@ void shaders(const std::filesystem::path& folder, const std::optional<std::files
     check(!withLamps({}, 1) && !withLamps(Shader{0xFFFF0300}, 1) && !withLamps(Shader{0xFFFF0300, 0x02000001, 0x800F0000}, 1), "half a shader is none");
 }
 
-void settings()
+void checkLights()
 {
     std::string complaints;
-    const auto complain = [&complaints](const std::string& problem) { complaints += problem + "\n"; };
-    const std::vector<LightSetup> lights = lightsIn("[Light Arc]\nTexture=car_arc ; the strip\nBrightness=3\nOff=102030\nOn=1\n; a comment\n[Mirror Left]\nTexture=other\n"
-                                                    "[light reading left]\nPoint=0 0.75 0.27\nTowards=0 0 0.27\nAngle=60\nReach=2\nColour=#FF8000\nStrength=2\nFade=0\n", complain);
+    const settings::Complain complain = [&complaints](const std::string& problem) { complaints += problem + "\n"; };
+    const auto lightsOf = [&complain](std::string_view json) {
+        const settings::Node cabin = settings::fromJson(json);
+        return lightsIn(settings::Group(&cabin, "cabin", complain));
+    };
+    const std::vector<LightSetup> lights = lightsOf(R"({
+        "Arc": { "brightness": 3, "on": true }, // the strip
+        "reading left": { "fade": 0, "cookie": { "from": [0, 0.75, 0.27], "towards": [0, 0, 0.27], "angle": 60, "reach": 2, "colour": "#FF8000", "intensity": 2 } }
+    })");
     check(complaints.empty() && lights.size() == 2, "the settings of two lights are understood", complaints);
-    check(lights[0].name == "Arc" && lights[0].texture == "car_arc" && lights[0].isOn && lights[0].brightness == 3 && lights[0].reach == 0, "  a lamp that only glows");
+    check(lights[0].name == "Arc" && lights[0].isOn && lights[0].brightness == 3 && lights[0].reach == 0 && !lights[0].point, "  a lamp that only glows");
     check(lights[1].name == "reading left" && lights[1].point == Vec3{0, 0.75f, 0.27f} && lights[1].reach == 2 && !lights[1].isOn && lights[1].colour[2] == 0, "  and one that shines");
-    check(lightsIn("[Light X]\nBrightness=1\n[Light Y]\nReach=far\nTexture=y\n[Light Z]\nTexture=z\nOff=red\nShine=1", complain).size() == 2, "a light without anything to see is none");
-    check(std::ranges::count(complaints, '\n') == 4, "  and what is wrong is said", complaints);
+    check(lightsOf(R"({ "X": {}, "Y": { "cookie": { "reach": "far" } }, "Z": { "fade": 1, "shine": 1 } })").size() == 3, "a light has its usual values");
+    check(std::ranges::count(complaints, '\n') == 2, "  and what is wrong is said", complaints);
 
     // A car that stands somewhere, turned to the left.
     const Frame car{{0, 0, 1}, {0, 1, 0}, {-1, 0, 0}, {100, 5, 50}};
@@ -145,6 +153,15 @@ void settings()
     check(isNear(lamp.place[0], 100 - 0.27f) && isNear(lamp.place[1], 5.75f) && isNear(lamp.place[2], 50), "a lamp hangs in the car, wherever that stands");
     check(isNear(lamp.direction[1], -1) && isNear(lamp.edge, std::cos(30 * 3.14159265f / 180)) && isNear(lamp.perReach, 0.25f), "  it is aimed at something below it");
     check(isNear(lamp.light[0], 3) && isNear(lamp.light[1], 3 * 128 / 255.0f) && lamp.light[2] == 0, "  and half of its light is on");
+
+    // The lamps themselves: which ones there are, and how bright each one is.
+    constexpr int kCar = 7;
+    addon::rememberLights(kCar, lightsOf(R"({ "Arc": { "brightness": 3, "on": true, "fade": 0 }, "Reading Left": { "fade": 0 } })"));
+    check(addon::cabinLamp(kCar, "arc", {}) == 3 && addon::cabinLamp(kCar, "readingleft", {}) == 0 && addon::lightsThatNeedLamp(kCar).size() == 2, "a lamp is as bright as its settings say");
+    check(addon::switchLight(kCar, "arc", addon::Switch::Ask) == 1 && addon::switchLight(kCar, "reading_left", addon::Switch::Other) == 1 && addon::switchLight(kCar, "Glove Box", addon::Switch::On) == -1, "  and has a switch");
+    check(addon::cabinLamp(kCar, "glovebox", {0, 0.4f, 0.8f}) == 0 && addon::switchLight(kCar, "Glove Box", addon::Switch::On) == 1, "  also without any settings");
+    addon::rememberLights(kCar, lightsOf(R"({ "Arc": { "brightness": 2 } })"));
+    check(addon::cabinLamp(kCar, "Arc", {}) == 2 && addon::switchLight(kCar, "Glove Box", addon::Switch::Ask) == 1, "  and stays on when somebody changes the settings");
 }
 
 } // namespace
@@ -156,7 +173,7 @@ int main(int argc, char** argv)
         return 2;
     }
     try {
-        settings();
+        checkLights();
         shaders(argv[1], argc == 3 ? std::optional<std::filesystem::path>(argv[2]) : std::nullopt);
     } catch (const std::exception& error) {
         check(false, error.what());

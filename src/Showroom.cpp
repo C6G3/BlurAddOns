@@ -5,13 +5,14 @@
 #include "Hook.hpp"
 #include "Log.hpp"
 #include "LuaGuard.hpp"
-#include "Rev.hpp"
+#include "WavSounds.hpp"
 #include "game/Addresses.hpp"
 
 #include <algorithm>
 #include <chrono>
 #include <exception>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace addon {
@@ -23,7 +24,7 @@ constexpr const char* kOwnSound = "audio\\showroom.wav";
 constexpr float kNoEngine = 1000;                           ///< none of the game's engines has this number, so none is heard
 constexpr auto kDelay = std::chrono::milliseconds(760);     ///< after the player has chosen a car: the game's engines come after the whoosh of the menu, too
 
-Rev g_rev;
+wav::Player g_sounds([](const std::string& problem) { warning("The showroom: {}", problem); });
 int g_car = 0;                                  ///< the one that stands there, or 0
 std::optional<std::vector<char>> g_ownSound;    ///< ... and its sound, if it brings one
 std::optional<Clock::time_point> g_due;         ///< when that begins
@@ -35,7 +36,7 @@ std::optional<std::vector<char>> ownSoundOf(int car)
 {
     try {
         std::optional<std::vector<char>> file = fileOf(car, kOwnSound);
-        if (file && !waveFrom(*file)) {
+        if (file && !wav::waveFrom(*file)) {
             warning("{} is no .wav file with 8 or 16 bits, so the car is heard with an engine of the game.", kOwnSound);
             return std::nullopt;
         }
@@ -69,7 +70,7 @@ bool __fastcall onMenuSound(blur::MenuSounds* sounds, void* unused, const blur::
     const bool isSound = sound->kind == blur::MenuSound::kPlay;
     const bool isNewCar = isSound && sound->which == blur::MenuSound::kNewCar && sounds->isInShowroom;
     if (isNewCar || (isSound && (sound->which == blur::MenuSound::kNewLockedCar || sound->which == blur::MenuSound::kLeavesShowroom))) {
-        g_rev.fade();
+        g_sounds.fade();
         g_due = isNewCar ? std::optional(Clock::now() + kDelay) : std::nullopt;
     }
     return g_menuSound(sounds, unused, sound);
@@ -106,12 +107,15 @@ bool hookShowroom()
 
 void updateShowroom(lua::State* L)
 {
-    g_rev.update();
+    g_sounds.update();
     if (!g_due || Clock::now() < *g_due)
         return;
     g_due.reset();
-    if (g_ownSound && L != nullptr)
-        g_rev.play(*g_ownSound, volumeOfSounds(L));
+    if (!g_ownSound || L == nullptr)
+        return;
+    g_sounds.forget(kOwnSound); // that was another car's
+    g_sounds.add(kOwnSound, *g_ownSound);
+    g_sounds.play(kOwnSound, {.volume = volumeOfSounds(L)});
 }
 
 } // namespace addon

@@ -51,7 +51,7 @@ game.addon_cars = host.addon_cars
 -- The lists of cars ----------------------------------------------------------------------------
 
 -- An event can allow only one class, or only some cars. These two functions of the game then take all
--- others off the list. With AnyEvent=1 in BlurAddOns.ini the add-on cars stay on it.
+-- others off the list. With "any_event": true in BlurAddOns.json the add-on cars stay on it.
 local filters = {}
 
 function filters.Sp_GarageFilterCars(original, ...)

@@ -1,7 +1,7 @@
 """Makes one file out of an add-on, to give it to others: all they do is put it into the folder "addons".
 
-    python tools/make_pak.py "[game folder]/addons/chiron"                  makes [game folder]/addons/chiron.pak
-    python tools/make_pak.py "[game folder]/addons/chiron" chiron.pak       puts it somewhere else
+    python tools/make_pak.py "[game folder]/addons/roadster"                makes [game folder]/addons/roadster.pak
+    python tools/make_pak.py "[game folder]/addons/roadster" roadster.pak   puts it somewhere else
 
 Everything in the folder goes in, except what is switched off with a _ in front of its name. When the game finds the
 folder and the .pak, it takes the folder: you keep changing the loose files, and pack them again when you are done.
@@ -55,7 +55,7 @@ def aligned(data):
 
 
 def make_archive(files):
-    r"""The archive with these files: {"\models\vehicles\chiron.model": (content, time in microseconds)}."""
+    r"""The archive with these files: {"\models\vehicles\roadster.model": (content, time in microseconds)}."""
     folders = {"\\"}
     for path in files:
         while path := path.rpartition("\\")[0]:

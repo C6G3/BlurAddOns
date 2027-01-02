@@ -4,7 +4,6 @@
 #include "Guard.hpp"
 #include "Hook.hpp"
 #include "Log.hpp"
-#include "MirrorSetup.hpp"
 #include "OwnSettings.hpp"
 #include "game/Addresses.hpp"
 #include "game/Mirror.hpp"
@@ -200,9 +199,8 @@ void __fastcall onDrawMirror(blur::MirrorView* view, void* unused, void* player)
 
 } // namespace
 
-void rememberMirrors(int car, std::string_view ini)
+void rememberMirrors(int car, std::vector<MirrorSetup> mirrors)
 {
-    std::vector<MirrorSetup> mirrors = mirrorsIn(ini, [car](const std::string& problem) { warning("BlurAddOns.ini of car {}: {}.", car, problem); });
     const std::lock_guard lock(g_wantedMutex);
     std::erase_if(g_wanted, [car](const Wanted& one) { return one.car == car; });
     for (MirrorSetup& mirror : mirrors)

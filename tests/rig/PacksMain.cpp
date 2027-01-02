@@ -40,7 +40,7 @@ namespace {
 
 using rig::check;
 
-constexpr std::string_view kOfOthers[] = {"animations", "trigger sounds", "BlurCef", "lua"}; ///< the folders that are for other plugins
+constexpr std::string_view kOfOthers[] = {"animations", "trigger sounds", "BlurCef", "lua", "cookies"}; ///< the folders that are for plugins
 
 bool isOfOthers(std::string_view folder) { return std::ranges::any_of(kOfOthers, [&](std::string_view other) { return addon::compareNoCase(folder, other) == 0; }); }
 bool isInFolderOfOthers(std::string_view file) { return file.find('\\') != std::string_view::npos && isOfOthers(file.substr(0, file.find('\\'))); }
@@ -50,7 +50,7 @@ void checkForOthers(const addon::AddOn& addOn)
 {
     addon::Source source(addOn.place);
     for (const std::string& file : source.files()) {
-        const bool isForOthers = addon::isKind(file, "", ".ini") || addon::isKind(file, "", ".lua") || addon::isKind(file, "audio", ".wav") || isInFolderOfOthers(file);
+        const bool isForOthers = addon::isKind(file, "", ".json") || addon::isKind(file, "", ".lua") || addon::isKind(file, "audio", ".wav") || isInFolderOfOthers(file);
         const bool isThere = !addOn.received || addon::isExtra(file); // of the car of another player only clips and sounds
         for (const int car : addOn.cars)
             if (isForOthers)
@@ -59,7 +59,7 @@ void checkForOthers(const addon::AddOn& addOn)
     }
     if (addOn.cars.empty())
         return;
-    check(!addon::fileOf(addOn.cars.front(), "no such file.ini") && !addon::fileOf(1, "BlurAddOns.ini"), "  and nothing that isn't there");
+    check(!addon::fileOf(addOn.cars.front(), "no such file.ini") && !addon::fileOf(1, "BlurAddOns.json"), "  and nothing that isn't there");
     std::vector<std::string> scripts;
     for (const std::string& file : source.files())
         if (addon::isKind(file, "lua", ".lua"))
@@ -71,6 +71,9 @@ void checkForOthers(const addon::AddOn& addOn)
     check(!addon::filesIn(1, "lua") && (addOn.received || addon::filesIn(addOn.cars.front(), "no such folder")->empty()), "  and none where there are none");
 }
 
+/// Sounds of the plugin, and the text that explains them: every car can have a showroom.wav, and the game doesn't ask for any.
+bool isSoundOfPlugin(const std::string& file) { return addon::isKind(file, "audio", ".wav") || addon::isKind(file, "audio", ".txt"); }
+
 /// Asks the game for every file in the folders of an add-on.
 void checkFiles(const std::filesystem::path& addOn)
 {
@@ -78,7 +81,7 @@ void checkFiles(const std::filesystem::path& addOn)
         if (!folder.is_directory() || isOfOthers(folder.path().filename().string()))
             continue;
         for (const auto& entry : std::filesystem::recursive_directory_iterator(folder)) {
-            if (!entry.is_regular_file())
+            if (!entry.is_regular_file() || isSoundOfPlugin(std::filesystem::relative(entry.path(), addOn).string()))
                 continue;
             const std::string path = "/" + std::filesystem::relative(entry.path(), addOn).generic_string();
             const std::string place = rig::whereGameLooks(path);
@@ -92,8 +95,7 @@ void checkArchive(const std::filesystem::path& addOn)
 {
     addon::PakFile archive(addOn);
     for (const addon::PakFile::Entry& entry : archive.entries()) {
-        const bool isSoundOfPlugin = addon::isKind(entry.path, "audio", ".wav") || addon::isKind(entry.path, "audio", ".txt"); // every car can have a showroom.wav
-        if (entry.path.find('\\') == std::string::npos || isInFolderOfOthers(entry.path) || isSoundOfPlugin)
+        if (entry.path.find('\\') == std::string::npos || isInFolderOfOthers(entry.path) || isSoundOfPlugin(entry.path))
             continue; // for the plugin
         const bool found = rig::whereGameLooks("/" + entry.path) == "\\" + entry.path;
         check(found && rig::readInGame("/" + entry.path) == archive.read(entry), std::format("/{} is {}in {}", entry.path, found ? "" : "not ", addOn.filename().string()));

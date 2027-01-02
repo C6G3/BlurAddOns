@@ -2,6 +2,7 @@
 
 #include "Log.hpp"
 #include "Source.hpp"
+#include "SettingsTree.hpp"
 #include "Text.hpp"
 
 #include <algorithm>
@@ -13,6 +14,9 @@
 
 namespace addon {
 namespace {
+
+using settings::takeUntil;
+using settings::trimmed;
 
 constexpr char kInto = '\\'; ///< between the folders
 constexpr std::string_view kAddOns = "addons"; ///< below this each add-on is as it is
@@ -132,9 +136,9 @@ std::vector<Mount> mounted(const std::vector<Candidate>& candidates)
         const std::string usual = Mount::usualName(place);
         std::string name = usual;
         if (!id.empty() && !Mount::isName(id))
-            warning("Add-on {}: Id={} can't be a name. It is called {} in the shared folders.", label, id, usual);
+            warning("Add-on {}: its id \"{}\" can't be a name. It is called {} in the shared folders.", label, id, usual);
         else if (!id.empty() && isTaken(id))
-            warning("Add-on {}: another one has Id={} already. It is called {} in the shared folders.", label, id, usual);
+            warning("Add-on {}: another one has the id \"{}\" already. It is called {} in the shared folders.", label, id, usual);
         else if (!id.empty())
             name = id;
         if (isTaken(name)) {

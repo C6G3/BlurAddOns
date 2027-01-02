@@ -2,6 +2,8 @@
 
 #include "Bytes.hpp"
 #include "DataPack.hpp"
+#include "OwnSettings.hpp"
+#include "SettingsTree.hpp"
 #include "Source.hpp"
 #include "Text.hpp"
 
@@ -15,6 +17,9 @@
 
 namespace addon {
 namespace {
+
+using settings::takeUntil;
+using settings::trimmed;
 
 constexpr std::size_t kLongestName = 120;
 
@@ -67,11 +72,19 @@ void checkWave(std::span<const char> content, std::uint64_t size)
         throw std::runtime_error("it isn't a short sound");
 }
 
+/// Names and numbers in a text. Whoever reads them (OwnSettings.hpp) checks each one.
+void checkSettings(std::span<const char> content, std::uint64_t size)
+{
+    constexpr std::uint64_t kLongest = 100'000;
+    if (size > kLongest || std::ranges::find(content, '\0') != content.end())
+        throw std::runtime_error("these aren't settings");
+}
+
 void checkSounds(std::span<const char> content, std::uint64_t) { checkStart(content, "BANK"); }
 void checkSoundGraph(std::span<const char> content, std::uint64_t) { checkStart(content, "JBOA"); }
 void checkData(std::span<const char> content, std::uint64_t) { checkDataPack(content); }
 
-/// On every line a sound graph and the banks it plays from: "chiron_engine.dat,chiron.baf,Car_Common.baf,;", or "nil"
+/// On every line a sound graph and the banks it plays from: "roadster_engine.dat,roadster.baf,Car_Common.baf,;", or "nil"
 /// in place of the banks.
 void checkBankList(std::span<const char> content, std::uint64_t)
 {
@@ -104,8 +117,14 @@ constexpr Kind kKinds[] = {{"", ".bin", &checkData},
                            {"audio", ".wav", &checkWave, true},
                            {"animations", ".cycle", &checkClip}};
 
+constexpr Kind kSettings{"", "", &checkSettings};
+
+bool isSettings(const std::string& file) { return compareNoCase(file, kSettingsFile) == 0; }
+
 const Kind* kindOf(const std::string& file)
 {
+    if (isSettings(file))
+        return &kSettings;
     const std::string name = std::filesystem::path(file).filename().string();
     if (file.size() > kLongestName || !isPlainName(name) || compareNoCase(name, "showroom.wav") == 0) // nobody else has it in his showroom
         return nullptr;
@@ -117,7 +136,7 @@ const Kind* kindOf(const std::string& file)
 
 bool isCarFile(const std::string& file) { return kindOf(file) != nullptr; }
 
-bool isExtra(const std::string& file) { return isKind(file, "animations", ".cycle") || isKind(file, "audio", ".wav"); }
+bool isExtra(const std::string& file) { return isSettings(file) || isKind(file, "animations", ".cycle") || isKind(file, "audio", ".wav"); }
 
 bool isLate(const std::string& file, const std::vector<std::string>& all)
 {

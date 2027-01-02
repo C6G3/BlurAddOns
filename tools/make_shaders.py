@@ -11,7 +11,7 @@ from pathlib import Path
 PROJECT = Path(__file__).resolve().parent.parent
 SOURCE = PROJECT / "src/shaders/glow.hlsl"
 TARGET = PROJECT / "src/generated/GlowShaders.inc"
-SHADERS = (("kCornerShader", b"cornerOf", b"vs_3_0"), ("kHaloShader", b"halo", b"ps_3_0"), ("kPoolShader", b"pool", b"ps_3_0"))
+SHADERS = (("kCornerShader", b"cornerOf", b"vs_3_0"), ("kHaloShader", b"halo", b"ps_3_0"))
 OPTIMISED, WITHOUT_COMMENTS = 1 << 15, 1
 
 
