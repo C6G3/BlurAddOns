@@ -1,8 +1,7 @@
 name: release
 
 # Every push to main is built. Pushing a tag such as v0.8.0 also publishes the plugin as a GitHub Release, with a zip to
-# unpack into the game's folder. Most tests need the game's own Blur.exe, so they only run on a PC that has it:
-# .\build.ps1 -Test
+# unpack into the game's folder. The tests run on a PC that has the game, before that: .\build.ps1 -Test
 on:
   push:
     branches: [main]
@@ -30,18 +29,6 @@ jobs:
 
       - name: Build
         run: .\build.ps1
-
-      - name: Test what doesn't need the game
-        run: |
-          New-Item test -ItemType Directory | Out-Null
-          .\build\tests\Release\pictures_test.exe test
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          .\build\tests\Release\camera_test.exe
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          .\build\tests\Release\rev_test.exe
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          .\build\tests\Release\exchange_test.exe test
-          exit $LASTEXITCODE
 
       - name: Pack
         run: |
